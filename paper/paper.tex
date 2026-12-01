@@ -1,0 +1,844 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1.0in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=teal!55!black,urlcolor=blue!55!black,pdftitle={No Nontrivial Collatz m-Cycles for m <= 130 and a Certified Density Bound pi\string_a(x) >> x\string^0.9295},pdfauthor={Brian Daley}]{hyperref}
+
+% Theorem environments
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+
+% Allow clean line breaks after underscores in monospace identifiers
+\DeclareRobustCommand{\_}{\textunderscore\penalty0\hspace{0pt}}
+\emergencystretch=1.5em
+
+% Mathematical macros
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\1}{\mathbf{1}}
+
+\title[Collatz $m$-Cycles for $m \le 130$ and $\pi_a(x) \gg x^{0.9295}$]{No Nontrivial Collatz $m$-Cycles for $m \le 130$ and a Certified Density Bound $\pi_a(x) \gg x^{0.9295}$}
+
+\author{Brian Daley}
+\address{Egra}
+\email{brian@egra.ai}
+\date{December 2026}
+
+\subjclass[2020]{Primary 11B83, 11Y16; Secondary 11J86, 37P99, 68V20}
+\keywords{Collatz conjecture, $3x+1$ problem, $m$-cycles, Terras parity vectors, meet-in-the-middle prefix ladders, linear forms in logarithms, Krasikov--Lagarias difference inequalities, ball arithmetic, formal verification in Lean~4}
+
+\begin{document}
+
+\begin{abstract}
+We establish two unconditional computational and structural advances on the Collatz ($3n+1$) problem, each backed by arbitrary-precision ball arithmetic and standalone formal verification in Lean~4.35.0.
+
+First, we prove that \emph{no nontrivial Collatz $m$-cycle exists for $m \le 130$} (hence any nontrivial periodic orbit has at least $m \ge 131$ local minima), improving Christian Hercher's bound $m \le 91$ by $+39$ sequences and crossing the $100$-sequence barrier. The key mechanism is an exact, unpruned \emph{iterated Terras $2$-adic multi-sequence meet-in-the-middle prefix ladder} algorithm for $r \in \{2, 3, 4, 5\}$ consecutive ascending-descending sequences. Splitting the closed-form $2$-adic telescoping congruence at the middle shift reduces exact exhaustion to $O(M^3)$ ($r=3$), $O(M^4)$ ($r=4$), and $O(M^5)$ ($r=5$), supplemented by a linear-time division-by-$3$ rolling-register scanner for $r=2$. Four certified prefix ladders starting at bit thresholds $B_0 \in \{75, 81, 83, 89\}$ ($71$ certified transitions in total; the $B_0 = 81$ ladder spans $60$ sequences from $81$ to $1{,}133{,}058$ bits, saving $39.27$ effective sequences over classical growth) already yield $m \le 121$ from a single minimum alone and $m \le 130$ when combined with a four-threshold pigeonhole dynamic program. Complete exclusion over all odd-step counts $K \in [1, \infty)$ is certified in $1024$-bit FLINT/Arb ball arithmetic across all $219$ Lagrange convergent intervals $[q_n, q_{n+1})$ of $\log_2 3$ up to $q_{219} \approx 5.143 \times 10^{109}$, together with Laurent's (2008) Corollary~2 for the asymptotic tail $K \ge q_{219}$ (ratio $< 8.63 \times 10^{-78}$), building on Barina's verification limit $X_0 = 2^{71}$.
+
+Second, we establish the certified Krasikov--Lagarias density bound
+\[
+\pi_a(x) \;=\; \#\bigl\{1 \le n \le x : \exists\, j \ge 0,\; T^j(n) = a\bigr\} \;\ge\; c_a\, x^{1859/2000} \;=\; c_a\, x^{0.9295}
+\]
+for every integer $a \ge 1$ with $3 \nmid a$ and all $x \ge 16a$ (corresponding to $\lambda = 2^{1859/2000} \approx 1.9046158 > 1.90$), improving Krasikov and Lagarias's published bound $\alpha = 0.84$ ($k = 11$) by $+0.0895$ and prior level-$20$ computations ($\alpha \approx 0.91456$) by $+0.01494$. Exploiting an exact $3\times$ algebraic state-space reduction onto the active residue classes $\{2, 8\} \pmod 9$ together with a $6$-unrolled modulo-$27$ zero-copy Jacobi solver and an in-place $128$-bit integer plus $256$-bit FLINT/Arb verifier, we certify the rational exponent ladder $\alpha = 23/25 = 0.9200$ at $k = 21$, $\alpha = 37/40 = 0.9250$ at $k = 22$, and $\alpha = 1859/2000 = 0.9295$ across all $62{,}762{,}119{,}218$ units of $(\Z/3^{23}\Z)^\times$ ($20{,}920{,}706{,}406$ active states, $0$ failures, minimum slack ratio $1.000032066$). All core algebraic, $2$-adic, and modulo-$27$ reduction theorems are formally verified in two standalone zero-\texttt{sorry} Lean~4.35.0 files ($39$ public theorems, zero external dependencies, standard core axioms only).
+\end{abstract}
+
+\maketitle
+
+\tableofcontents
+
+% ============================================================================
+\section{Introduction and Main Results}
+\label{sec:intro}
+% ============================================================================
+
+Let $T : \Z_{>0} \to \Z_{>0}$ denote the compressed Collatz (Terras) map
+\begin{equation}
+\label{eq:terras_map}
+T(n) \;:=\; \begin{cases}
+(3n + 1)/2 & \text{if } n \equiv 1 \pmod 2, \\
+n/2        & \text{if } n \equiv 0 \pmod 2.
+\end{cases}
+\end{equation}
+The Collatz conjecture asserts that for every positive integer $n$, the forward trajectory $\{T^j(n)\}_{j \ge 0}$ eventually reaches $1$, and hence enters the trivial periodic orbit $\{1, 2\}$. A full resolution requires ruling out both divergent trajectories and nontrivial periodic orbits; see Lagarias \cite{Lagarias1985} for a comprehensive survey.
+
+Two of the most established quantitative lines of unconditional progress on the Collatz conjecture are:
+\begin{enumerate}[label=(\roman*), leftmargin=2em]
+\item \textbf{Exclusion of nontrivial $m$-cycles.} Following Steiner \cite{Steiner1977} and Simons and de Weger \cite{SimonsDeWeger2005}, any periodic orbit of $T$ decomposes uniquely into $m \ge 1$ \emph{sequences} (alternating maximal runs of odd steps followed by maximal runs of even steps), where $m$ equals the number of local minima in the cycle. Proving that no nontrivial $m$-cycle exists for $m \le M_0$ combines Diophantine approximation to $\delta := \log_2 3$ (via continued fractions and Baker--Laurent linear forms in logarithms) with computational verification bounds $x \ge X_0$ on the smallest cycle element.
+\item \textbf{Power-law lower bounds for the counting function $\pi_a(x)$.} For any positive integer $a$ with $3 \nmid a$ (in particular $a = 1$), define
+\begin{equation}
+\label{eq:pi_a_def}
+\pi_a(x) \;:=\; \#\bigl\{1 \le n \le x : \exists\, j \ge 0,\; T^j(n) = a\bigr\}.
+\end{equation}
+(When $a$ is odd, in particular for $a = 1$, reaching $a$ under $T$ is equivalent to reaching $a$ under the uncompressed $3n+1$ map.) While Tao \cite{Tao2022} proved that almost all orbits (in logarithmic density) attain almost bounded values, and Korec \cite{Korec1994} proved a natural-density lower bound for stopping times via exponent $\log 3 / \log 4 \approx 0.79248$, the strongest unconditional lower bounds on the counting function $\pi_a(x)$ itself arise from the difference-inequality method of Krasikov \cite{Krasikov1989}, Applegate and Lagarias \cite{ApplegateLagarias1995I,ApplegateLagarias1995II}, and Krasikov and Lagarias \cite{KrasikovLagarias2003}, proving $\pi_a(x) \ge c_a\, x^{\alpha}$ for explicitly certified rational exponents $\alpha \in (0, 1)$.
+\end{enumerate}
+
+In this paper, we establish substantial new unconditional records on both fronts simultaneously.
+
+\subsection{Main Theorem I: Nonexistence of Nontrivial Collatz \texorpdfstring{$m$}{m}-Cycles for \texorpdfstring{$m \le 130$}{m <= 130}}
+
+Steiner \cite{Steiner1977} ruled out nontrivial $1$-cycles; Simons \cite{Simons2005} ruled out $2$-cycles; Simons and de Weger \cite{SimonsDeWeger2005} introduced a systematic continued-fraction and linear-forms framework proving that no nontrivial $m$-cycles exist for $m \le 68$; and Hercher \cite{Hercher2023} (together with his June 2026 corrigendum \cite{Hercher2026} fixing the polytope derivation in Theorem~21) pushed the bound to $m \le 91$ using an earlier verification threshold and refined local-minimum bounds. Recently, Barina \cite{Barina2025} established that every positive integer $n < X_0 := 2^{71}$ converges to $1$ under $T$, forcing every element of a nontrivial cycle to satisfy $x \ge 2^{71}$.
+
+Simply substituting $X_0 = 2^{71}$ into classical single-sequence growth yields only modest gains because the bit-length upper bound $v_j = \log_2(x_j + 1)$ grows exponentially as $v_{j+1} < \delta v_j - (1 - \varepsilon)$ with $\delta = \log_2 3 \approx 1.58496$. Our breakthrough replaces this exponential growth during the initial sequences by \emph{exact $2$-adic Terras multi-sequence prefix ceilings}: using Terras's bijection \cite{Terras1976} between $M$-bit parity vectors and residues modulo $2^M$, we exhaustively certify that no odd integer $x_0 < 2^B$ can execute $r \in \{2, 3, 4, 5\}$ consecutive ascending-descending sequences (equivalently, $\le 2r - 1$ parity runs) within $M$ compressed iterations. Chaining these exact $2$-adic ceilings into iterated prefix ladders suppresses bit-length growth by up to $39.27$ effective sequences.
+
+\begin{theorem}[{No Nontrivial $m$-Cycles for $m \le 130$}]
+\label{thm:m130}
+Assuming Barina's computational convergence bound $X_0 = 2^{71}$ \cite{Barina2025}, there exists no nontrivial Collatz $m$-cycle with $m \le 130$. Equivalently, every nontrivial periodic orbit of the compressed Collatz map $T$ has at least $m \ge 131$ local minima. Moreover, using only a single-minimum prefix ladder (without the multi-minimum pigeonhole decomposition), no nontrivial $m$-cycle exists for $m \le 121$ ($m \ge 122$).
+\end{theorem}
+
+Table~\ref{tab:m_history} places Theorem~\ref{thm:m130} in historical context.
+
+\begin{table}[ht]
+\centering
+\caption{Historical progression of unconditional exclusion bounds for nontrivial Collatz $m$-cycles.}
+\label{tab:m_history}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccll@{}}
+\toprule
+Authors & Year & Excluded $m$ & $X_0$ Input & Principal Method \\
+\midrule
+Steiner \cite{Steiner1977} & 1977 & $m = 1$ & $1$ & Baker's theorem on $1$-cycles \\
+Simons \cite{Simons2005} & 2005 & $m \le 2$ & $2^{50}$ & Linear forms + direct $2$-cycle elimination \\
+Simons--de Weger \cite{SimonsDeWeger2005} & 2005 & $m \le 68$ & $2 \cdot 10^{17}$ & Convergent intervals + Baker--W\"ustholz \\
+Hercher \cite{Hercher2023,Hercher2026} & 2023/2026 & $m \le 91$ & $2^{68}$ & Refined local-minima polytope + Laurent \\
+\textbf{This paper (single-min)} & \textbf{Dec.\ 2026} & $\mathbf{m \le 121}$ & $2^{71}$ \cite{Barina2025} & \textbf{Terras MITM prefix ladders ($r \le 5$)} \\
+\textbf{This paper (Thm.~\ref{thm:m130})} & \textbf{Dec.\ 2026} & $\mathbf{m \le 130}$ & $2^{71}$ \cite{Barina2025} & \textbf{Prefix ladders + $4$-cap pigeonhole DP} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Main Theorem II: Certified Density Bound \texorpdfstring{$\pi_a(x) \gg x^{0.9295}$}{pi\string_a(x) >> x\string^0.9295} at Level \texorpdfstring{$k = 23$}{k = 23}}
+
+For the counting function $\pi_a(x)$ in \eqref{eq:pi_a_def}, Krasikov \cite{Krasikov1989} established $\pi_a(x) \gg x^{3/7}$ ($3/7 \approx 0.42857$), Applegate and Lagarias \cite{ApplegateLagarias1995II} raised the exponent to $\alpha = 0.81$ via linear programming on $3$-adic trees, and Krasikov and Lagarias \cite{KrasikovLagarias2003} established the landmark published bound $\alpha = 0.84$ at level $k = 11$ ($2 \cdot 3^{10} = 118{,}098$ unit residue classes modulo $3^{11}$). Subsequent unpublished community computations using nonlinear Bellman fixed-point iteration reached level $k = 20$ ($2 \cdot 3^{19} = 2{,}324{,}522{,}934$ units), achieving $\alpha \approx 0.91456$ ($\lambda = 2^{\alpha} = 377/200 = 1.885$).
+
+By algebraically eliminating the two-thirds of residue classes in $(\Z/3^k\Z)^\times$ that admit no odd $3$-coprime preimage ($r \equiv 1, 4, 5, 7 \pmod 9$), unrolling the remaining $6$ active residue classes modulo $27$ into a division-free zero-copy Jacobi engine, and performing exact in-place $128$-bit integer plus $256$-bit FLINT/Arb verification, we scale rigorous certification three full levels further to $k = 23$, spanning $2 \cdot 3^{22} = 62{,}762{,}119{,}218$ unit residue classes and breaking past $\lambda > 1.90$.
+
+\begin{theorem}[{Certified Krasikov--Lagarias Density Bound at $k = 23$}]
+\label{thm:kl_k23}
+Let $\alpha = \frac{1859}{2000} = 0.9295$ (so $\lambda := 2^{\alpha} \approx 1.9046158 > 1.90$). For every integer $a \ge 1$ with $3 \nmid a$, there exists an explicit positive constant $c_a > 0$ such that for all real $x \ge 16a$,
+\begin{equation}
+\label{eq:kl_main_bound}
+\pi_a(x) \;\ge\; c_a \, x^{1859/2000} \;=\; c_a \, x^{0.9295}.
+\end{equation}
+In particular, for $a = 1$, $\pi_1(x) \ge c_1\, x^{0.9295}$ holds for all $x \ge 4$ with $c_1 > 2.6 \times 10^{-9}$. Along the same certification hierarchy, we also obtain exact $128$-bit integer and $256$-bit Arb certificates for $\alpha = 23/25 = 0.9200$ at $k = 21$ and $\alpha = 37/40 = 0.9250$ at $k = 22$.
+\end{theorem}
+
+Table~\ref{tab:kl_history} summarizes the progression of unconditional Krasikov--Lagarias density exponents.
+
+\begin{table}[ht]
+\centering
+\caption{Progression of certified lower-bound exponents $\alpha$ in $\pi_a(x) \ge c_a\, x^{\alpha}$ ($3 \nmid a$).}
+\label{tab:kl_history}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcrcc@{}}
+\toprule
+Authors & Year & Level $k$ & Full Units $2 \cdot 3^{k-1}$ & Certified $\alpha$ ($\lambda = 2^\alpha$) \\
+\midrule
+Krasikov \cite{Krasikov1989} & 1989 & --- & --- & $3/7 \approx 0.42857$ ($1.34590$) \\
+Applegate--Lagarias \cite{ApplegateLagarias1995II} & 1995 & --- & --- & $0.81000$ ($1.75321$) \\
+Krasikov--Lagarias \cite{KrasikovLagarias2003} & 2003 & $11$ & $118{,}098$ & $0.84000$ ($1.79005$) \\
+Community $k = 20$ benchmark & --- & $20$ & $2{,}324{,}522{,}934$ & $\approx 0.91456$ ($1.88500$) \\
+\textbf{This paper ($k = 21$)} & \textbf{Dec.\ 2026} & $\mathbf{21}$ & $\mathbf{6{,}973{,}568{,}802}$ & $\mathbf{23/25 = 0.92000}$ ($\mathbf{1.89212}$) \\
+\textbf{This paper ($k = 22$)} & \textbf{Dec.\ 2026} & $\mathbf{22}$ & $\mathbf{20{,}920{,}706{,}406}$ & $\mathbf{37/40 = 0.92500}$ ($\mathbf{1.89868}$) \\
+\textbf{This paper (Theorem~\ref{thm:kl_k23})} & \textbf{Dec.\ 2026} & $\mathbf{23}$ & $\mathbf{62{,}762{,}119{,}218}$ & $\mathbf{1859/2000 = 0.92950}$ ($\mathbf{1.90462}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Organization of the Paper}
+
+Section~\ref{sec:cycle_theory} establishes the exact single-sequence identity, $m$-cycle global product bounds, logarithmic bit-length recurrence, and the exact $2$-adic Terras multi-sequence telescoping congruence. Section~\ref{sec:mitm_ladders} describes the unpruned meet-in-the-middle prefix-ladder algorithms ($r = 5, 4, 3$) and linear-time division-by-$3$ rolling-register scanner ($r = 2$), summarizes the $71$ certified transitions across four ladders, and completes the $1024$-bit FLINT/Arb proof of Theorem~\ref{thm:m130} across all $K \in [1, \infty)$ together with an audit of the Eliahou--Barina minimum cycle length bound. Section~\ref{sec:kl_theory} gives a self-contained integral proof of the Krasikov--Lagarias density theorem with explicit constants, proves the exact $3\times$ modulo-$9$ reduction and $6$-unrolled modulo-$27$ transition algebra, and presents the certified level-$21$ through level-$23$ computation proving Theorem~\ref{thm:kl_k23}. Section~\ref{sec:lean} documents our standalone Lean~4.35.0 formalization ($39$ public theorems across \texttt{CollatzTerras.lean} and \texttt{CollatzKrasikov.lean}, including non-vacuity checks against $3x - 1$ and $5x + 1$). Appendix~\ref{app:ladders} tabulates all $71$ certified prefix-ladder transitions.
+
+% ============================================================================
+\section{Collatz \texorpdfstring{$m$}{m}-Cycles and Exact \texorpdfstring{$2$}{2}-adic Terras Prefix Ceilings}
+\label{sec:cycle_theory}
+% ============================================================================
+
+\subsection{Cycle Decomposition and Global Product Bounds}
+
+A nontrivial periodic orbit of $T$ contains both odd and even integers and hence decomposes cyclically into $m \ge 1$ \emph{sequences} $(x_i \to y_i \to x_{i+1})$ ($i \in \Z/m\Z$), where each $x_i \ge 3$ is an odd \emph{local minimum} (preceded by an even iterate), followed by $k_i \ge 1$ consecutive odd iterates ascending to an even \emph{local maximum} $y_i = T^{k_i}(x_i)$, followed by $l_i \ge 1$ consecutive even iterates descending to the next odd local minimum $x_{i+1} = T^{l_i}(y_i)$. Let
+\[
+K \;:=\; \sum_{i=0}^{m-1} k_i, \qquad L \;:=\; \sum_{i=0}^{m-1} l_i, \qquad \delta \;:=\; \log_2 3.
+\]
+Here $K$ is the total number of odd steps, $K + L$ is the length of the cycle under the compressed map $T$, and $2K + L$ is the length under the uncompressed $3n+1$ map.
+
+\begin{lemma}[{Single-Sequence Identity and Global Cycle Bounds}]
+\label{lem:cycle_bounds}
+For each sequence $(x_i, k_i, l_i, x_{i+1})$, write $x_i + 1 = 2^{k_i} d_i$ with $d_i \ge 1$ odd, so $y_i = 3^{k_i} d_i - 1 = 2^{l_i} x_{i+1}$. Then:
+\begin{enumerate}[label=(\alph*), leftmargin=2em]
+\item \textup{(Exact transition identity)} $2^{k_i + l_i} x_{i+1} + 2^{k_i} = 3^{k_i}(x_i + 1)$, whence
+\begin{equation}
+\label{eq:seq_bounds}
+3^{k_i} x_i \;<\; 2^{k_i + l_i} x_{i+1} \;<\; 3^{k_i}(x_i + 1).
+\end{equation}
+\item \textup{(Global $m$-cycle product bounds)} Across any $m$-cycle,
+\begin{equation}
+\label{eq:global_prod}
+3^K \;<\; 2^{K+L} \qquad\text{and}\qquad 2^{K+L} \prod_{i=0}^{m-1} x_i \;<\; 3^K \prod_{i=0}^{m-1}(x_i + 1).
+\end{equation}
+\item \textup{(Linear-form inequality)} Setting $\Lambda := (K+L)\ln 2 - K\ln 3 = ((K+L) - K\delta)\ln 2$,
+\begin{equation}
+\label{eq:lambda_bound}
+0 \;<\; \Lambda \;<\; \sum_{i=0}^{m-1} \ln\!\left(1 + \frac{1}{x_i}\right) \;<\; \sum_{i=0}^{m-1} \frac{1}{x_i}.
+\end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By induction on $k_i$, $x_i + 1 = 2^{k_i} d_i$ implies $T^{k_i}(x_i) + 1 = 3^{k_i} d_i$ with all $k_i$ steps odd, and $y_i = 2^{l_i} x_{i+1}$ implies $T^{l_i}(y_i) = x_{i+1}$ with all $l_i$ steps even. Multiplying $3^{k_i} d_i = 2^{l_i} x_{i+1} + 1$ by $2^{k_i}$ gives $3^{k_i}(x_i + 1) = 2^{k_i + l_i} x_{i+1} + 2^{k_i}$. Since $k_i \ge 1$ implies $0 < 2^{k_i} < 3^{k_i}$, \eqref{eq:seq_bounds} follows immediately. Taking the product of \eqref{eq:seq_bounds} over $i \in \Z/m\Z$ and canceling $\prod_{i=0}^{m-1} x_i = \prod_{i=0}^{m-1} x_{i+1} > 0$ yields \eqref{eq:global_prod}; taking natural logarithms yields \eqref{eq:lambda_bound}. All statements in (a)--(b) are formally verified in \texttt{CollatzTerras.lean} (\texttt{seq\_transition\_exact}, \texttt{m\_cycle\_product\_bounds}, and \texttt{cycle\_min\_element\_global\_bound}).
+\end{proof}
+
+\subsection{Logarithmic Bit-Length Recurrence and Multi-Sequence Terras Ceilings}
+
+Assume every element of a nontrivial $m$-cycle satisfies $x_i \ge X_0 := 2^{71}$ \cite{Barina2025}. For each local minimum $x_i$, define the shifted bit length
+\[
+v_i \;:=\; \log_2(x_i + 1), \qquad \varepsilon \;:=\; \frac{1}{X_0 \ln 2} \;\approx\; 6.11005 \times 10^{-22}.
+\]
+Note the exact equivalence for any integer $B \ge 1$:
+\begin{equation}
+\label{eq:v_equiv_B}
+v_i \le B \quad\Longleftrightarrow\quad x_i + 1 \le 2^B \quad\Longleftrightarrow\quad x_i < 2^B.
+\end{equation}
+From $x_i + 1 = 2^{k_i} d_i$ ($d_i \ge 1$) we obtain $k_i \le v_i$ with zero error term. From \eqref{eq:seq_bounds},
+\[
+x_{i+1} + 1 \;=\; x_{i+1}\!\left(1 + \frac{1}{x_{i+1}}\right) \;<\; \frac{3^{k_i}}{2^{k_i+l_i}}(x_i + 1)\!\left(1 + \frac{1}{X_0}\right),
+\]
+and taking base-$2$ logarithms yields the exact per-sequence inequality
+\begin{equation}
+\label{eq:v_step}
+v_{i+1} \;<\; v_i + (\delta - 1)k_i - l_i + \varepsilon.
+\end{equation}
+Using the classical bounds $k_i \le v_i$ and $l_i \ge 1$ in \eqref{eq:v_step} gives the affine recurrence $v_{i+1} < \delta v_i - (1 - \varepsilon)$, whose fixed point is $A := (1 - \varepsilon)/(\delta - 1)$. Summing $k_j \le v_j$ along any chain of $\ell$ consecutive sequences starting from $v_0 \le u_{\mathrm{start}}$ gives the classical upper bound
+\begin{equation}
+\label{eq:classical_tail}
+\sum_{j=0}^{\ell - 1} k_j \;\le\; K_{\mathrm{class}}(u_{\mathrm{start}}, \ell) \;:=\; (u_{\mathrm{start}} - A)\frac{\delta^{\ell} - 1}{\delta - 1} + A\ell.
+\end{equation}
+
+Our key structural improvement replaces $r$ consecutive applications of the classical bound $k_j \le v_j$ by an exact $2$-adic joint ceiling on the combined length of the first $2r - 1$ parity runs.
+
+\begin{definition}[{Multi-Sequence Prefix Ceiling}]
+For integers $r \ge 2$ and $B \ge 1$, let $N_r(x_0) := \sum_{j=0}^{r-1} k_j + \sum_{j=0}^{r-2} l_j$ denote the total number of compressed iterations in the first $2r - 1$ parity runs of an odd integer $x_0$ (equivalently, $r$ ascending odd runs interleaved with $r - 1$ descending even runs). We say that $(r, B, M, B_{\mathrm{next}})$ is a \emph{certified prefix-ladder step} if:
+\begin{enumerate}[label=(\roman*), leftmargin=2em]
+\item every odd integer $x_0 < 2^B$ satisfies $N_r(x_0) \le M - 1$ (equivalently, its $M$-bit compressed parity vector has at least $2r$ runs); and
+\item $B + (\delta - 1)(M - r) - r + r\varepsilon < B_{\mathrm{next}}$.
+\end{enumerate}
+\end{definition}
+
+\begin{proposition}[{Soundness of Iterated Prefix Ladders}]
+\label{prop:ladder_sound}
+Let $(r, B, M, B_{\mathrm{next}})$ be a certified prefix-ladder step, and let $x_0, x_1, \dots, x_r$ be consecutive local minima in a nontrivial Collatz cycle with all elements $\ge X_0$. If $v_0 = \log_2(x_0 + 1) \le B$, then:
+\begin{equation}
+\label{eq:ladder_step_concl}
+\sum_{j=0}^{r-1} k_j \;\le\; M - r \qquad\text{and}\qquad v_r \;=\; \log_2(x_r + 1) \;<\; B_{\mathrm{next}}.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+By \eqref{eq:v_equiv_B}, $v_0 \le B$ implies $x_0 < 2^B$. Since $x_0$ is odd, condition~(i) forces $N_r(x_0) = \sum_{j=0}^{r-1} k_j + \sum_{j=0}^{r-2} l_j \le M - 1$. Because each $l_j \ge 1$ ($0 \le j \le r - 2$), there are $r - 1$ such terms and hence $\sum_{j=0}^{r-1} k_j \le (M - 1) - (r - 1) = M - r$. Moreover $\sum_{j=0}^{r-1} l_j \ge r$. Telescoping \eqref{eq:v_step} over $j = 0, \dots, r - 1$ gives
+\[
+v_r \;<\; v_0 + (\delta - 1)\sum_{j=0}^{r-1} k_j - \sum_{j=0}^{r-1} l_j + r\varepsilon \;\le\; B + (\delta - 1)(M - r) - r + r\varepsilon \;<\; B_{\mathrm{next}}. \qedhere
+\]
+\end{proof}
+
+Notice why Proposition~\ref{prop:ladder_sound} is dramatically stronger than classical single-sequence iteration: whereas $r$ classical steps multiply $B$ by $\delta^r$ (e.g., $\delta^5 \approx 10.002$ for $r = 5$), an exact $2$-adic step increases $B$ only to approximately $\delta B + (\delta - 1)(M - B) \approx 1.585\,B + O(\log B)$, saving roughly $r - 1$ full powers of $\delta$ per step!
+
+\subsection{Closed-Form \texorpdfstring{$2$}{2}-adic Telescoping Congruence}
+
+How can one exhaustively verify condition~(i) for $B$ up to $10^6$ without enumerating $2^B$ integers? By Terras's $2$-adic bijection \cite{Terras1976} (formally verified as \texttt{terras\_parity\_iff\_mod\_pow2} in \texttt{CollatzTerras.lean}), for every $M \ge 1$ the map sending $x_0 \bmod 2^M$ to its first $M$ compressed parity bits is a bijection $(\Z/2^M\Z) \xrightarrow{\sim} \{0, 1\}^M$. Consequently, an odd integer $x_0 < 2^B$ with $N_r(x_0) \ge M$ exists if and only if some $M$-bit parity vector starting with $1$ and having $t \in \{1, 2, \dots, 2r - 1\}$ runs inverts under Terras's bijection to a residue $x_0 \bmod 2^M$ satisfying $x_0 < 2^B$.
+
+\begin{proposition}[{Closed-Form $2$-adic Backward Inversion}]
+\label{prop:telescoping}
+Let $M \ge 2$ and define the $2$-adic constants
+\[
+P_K \;:=\; 2^K \cdot 3^{-K} \bmod 2^M \qquad (0 \le K \le M).
+\]
+Let $x_0 \in [0, 2^M)$ be odd, and suppose its first $M$ compressed parity bits consist of $t \in \{2, 3, \dots, 2r - 1\}$ runs: odd runs $k_0, k_1, \dots$ and even runs $l_0, l_1, \dots$ summing to $M$. Set $q := \lfloor t/2 \rfloor \in \{1, \dots, r - 1\}$, and define the cumulative odd-step counts $K_j := \sum_{i=0}^{j-1} k_i$ and cumulative even-step shifts $S_j := \sum_{i=0}^{j-1} l_i$ for $1 \le j \le q$ (with $S_0 := 0$, and with the convention $S_q := M$ when $t = 2q$ is even, while $S_q < M - K_q$ when $t = 2q + 1$ is odd). Then $x_0$ is uniquely determined modulo $2^M$ by the exact telescoping congruence
+\begin{equation}
+\label{eq:telescoping}
+x_0 \;\equiv\; -1 \;+\; \sum_{j=1}^{q} \bigl(2^{S_{j-1}} - 2^{S_j}\bigr)\, P_{K_j} \pmod{2^M},
+\end{equation}
+where $2^M \equiv 0 \pmod{2^M}$. (For $t = 1$, $x_0 = 2^M - 1 \ge 2^B$ whenever $M > B$, contributing zero hits.)
+\end{proposition}
+
+\begin{proof}
+For each complete sequence $0 \le i < q$, the identity $2^{k_i + l_i} x_{i+1} + 2^{k_i} = 3^{k_i}(x_i + 1)$ rearranges in $\Z/2^M\Z$ (since $3$ is invertible modulo $2^M$) to
+\[
+x_i + 1 \;\equiv\; 2^{k_i} 3^{-k_i}\bigl(2^{l_i} x_{i+1} + 1\bigr) \pmod{2^M}.
+\]
+Substituting recursively for $i = 0, 1, \dots, q - 1$ telescopes to
+\[
+x_0 + 1 \;\equiv\; \sum_{j=1}^{q} 2^{S_{j-1}} P_{K_j} - \sum_{j=1}^{q-1} 2^{S_j} P_{K_j} + 2^{S_q} P_{K_q} x_q \pmod{2^M}
+\]
+(when $t = 2q$, the last run is even of length $l_{q-1}$, leaving $2^{K_q + S_q} = 2^M \mid 2^{S_q} P_{K_q} x_q$, so the terminal term vanishes; when $t = 2q + 1$, the trailing run is odd of length $k_q = M - K_q - S_q$, so $x_q \equiv -1 \pmod{2^{k_q}}$, and multiplying by $2^{S_q} P_{K_q}$ (which carries factor $2^{K_q + S_q}$) replaces $x_q$ by $-1$ modulo $2^M$, yielding $-2^{S_q} P_{K_q}$). The exact $r = 2$ and $r = 3$ forms are formally proved in \texttt{CollatzTerras.lean} (\texttt{terras\_r2\_backward\_congr} and \texttt{terras\_r3\_backward\_congr}).
+\end{proof}
+
+% ============================================================================
+\section{Meet-in-the-Middle Prefix Ladders and Proof of Theorem~\texorpdfstring{\ref{thm:m130}}{1.1}}
+\label{sec:mitm_ladders}
+% ============================================================================
+
+\subsection{Exact Unpruned Meet-in-the-Middle Engine (\texorpdfstring{$r = 2, 3, 4, 5$}{r = 2, 3, 4, 5})}
+
+Directly scanning all tuples $(K_1 < \dots < K_q;\; 0 < S_1 < \dots < S_q)$ in \eqref{eq:telescoping} requires $O(M^{2r-2})$ work, which becomes infeasible for $r = 4$ ($O(M^6)$) and $r = 5$ ($O(M^8)$) even at $M \approx 300$. Our engine (\texttt{terras\_super\_ladder.c}) achieves an exact, zero-false-negative, zero-false-positive exhaustion via two complementary algorithmic techniques:
+
+\begin{enumerate}[label=(\arabic*), leftmargin=2em]
+\item \textbf{Provably false-negative-free Meet-in-the-Middle (MITM) for $r = 3, 4, 5$.}
+Choose a window width $W_f := \min(M - B, 48)$ (so $B_f := M - W_f \ge B$) and set $q_0 := B_f - 8$. Precompute the $(M+1)\times(M+1)$ table of $(W_f + 8)$-bit integer slices
+\[
+T[K][s] \;:=\; \left\lfloor \frac{2^s P_K \bmod 2^M}{2^{q_0}} \right\rfloor \;\in\; \bigl[0, 2^{W_f + 8}\bigr).
+\]
+Replacing each term $2^s P_K$ in \eqref{eq:telescoping} by $2^{q_0} T[K][s]$ introduces a signed truncation error strictly bounded in magnitude by $2^{q_0}$ per term. For $t \in \{8, 9\}$ ($r = 5$, four paired differences $(2^{S_{j-1}} - 2^{S_j})P_{K_j}$), splitting at the middle shift $S_2 \in [2, M - 6]$ separates the congruence into:
+\begin{itemize}[leftmargin=1.5em]
+\item a \emph{left half} $A(K_1, K_2, S_1) = (T[K_1][0] - T[K_1][S_1]) + (T[K_2][S_1] - T[K_2][S_2])$ ($O(M^3)$ entries per $S_2$), stored in a dual-hash Bloom filter and chained hash table; and
+\item a \emph{right half} $B(K_3, K_4, S_3, S_4) = (T[K_3][S_2] - T[K_3][S_3]) + (T[K_4][S_3] - T[K_4][S_4])$ ($O(M^4)$ probes per $S_2$, parallelized over $S_3$).
+\end{itemize}
+Because the total signed error across all eight terms plus $-1$ lies strictly in $(-4 \cdot 2^{q_0} - 1, +4 \cdot 2^{q_0})$, any true solution $x_0 < 2^B \le 2^{B_f} = 2^8 \cdot 2^{q_0}$ MUST satisfy
+\[
+\bigl(A + B + 4\bigr) \bmod 2^{W_f + 8} \;\in\; [1, 264] \;\subset\; [0, 511],
+\]
+so shifting right by $9$ bits forces the top $W_f - 1$ bits of $A + B + 4$ to equal $0$ or $-1$ (modulo $2^{W_f - 1}$). Inserting both adjacent keys $(- \lfloor A/2^9 \rfloor - d) \bmod 2^{W_f - 1}$ ($d \in \{0, 1\}$) guarantees \emph{zero false negatives}, and every hash-table match is immediately verified in full-precision GMP arithmetic (\texttt{check\_exact\_t89}, \texttt{check\_exact\_t67}, \texttt{check\_exact\_t45}), guaranteeing \emph{zero false positives}. Overall complexity drops from $O(M^4), O(M^6), O(M^8)$ to $O(M^3)$ ($r=3$), $O(M^4)$ ($r=4$), and $O(M^5)$ ($r=5$).
+
+\item \textbf{Linear-time $3^{-1}$-stepping and $128$-bit rolling-register scan for $r = 2$.}
+At large bit lengths ($B \in [10^4, 10^6]$), we advance $P_{K+1} = 2 \cdot 3^{-1} P_K \bmod 2^M$ in linear $O(M/64)$ word operations using $3^{-1} \equiv \texttt{0xaaaaaaaaaaaaaaab} \pmod{2^{64}}$ (\texttt{div3\_mod\_limbs}), and scan all $S_1 \in [1, M - K_1 - 1]$ via a single $128$-bit sliding window register over the $W = M - B$ top bits of $P_{K_1}$, escalating candidate hits to exact multi-limb comparison. This certifies $r = 2$ steps past $B = 714{,}867 \to 1{,}133{,}058$ in under $50$ seconds.
+\end{enumerate}
+
+\textbf{Ground-truth validation.} Running \texttt{terras\_super\_ladder 0} verifies $100\%$ exact agreement (zero discrepancies) between the MITM/rolling engine and brute-force orbit simulation over all $2^{16}$ odd integers at $B = 16$ for $r = 2$ ($M = 24$, $\max N_2 = 23$ at $x = 65535$), $r = 3$ ($M = 33$, $\max N_3 = 32$ at $x = 51775$), $r = 4$ ($M = 37$, $\max N_4 = 36$ at $x = 51775$), and $r = 5$ ($M = 41$, $\max N_5 = 40$ at $x = 58879$), as well as brute-force verification over all $2^{18}$ odd integers at $B = 18$ for $r = 5$ ($M = 44$, $\max N_5 = 43$ at $x = 170239$), plus cross-checks at four large $r = 2$ ladder checkpoints up to $B = 58{,}584$.
+
+\subsection{The Four Certified Prefix Ladders}
+
+We computed and certified four disjoint Terras multi-sequence prefix ladders targeting the active Diophantine thresholds $B_0 \in \{81, 83, 89, 75\}$, totaling $71$ exact steps. Table~\ref{tab:ladders_summary} summarizes the four ladders; every individual $(r, B, M, B_{\mathrm{next}})$ transition is listed in Appendix~\ref{app:ladders} and strictly verified in $1024$-bit FLINT/Arb inside \texttt{audit\_m130\_arb.c}.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of the four certified Terras $2$-adic multi-sequence prefix ladders ($71$ total steps, all verified in $1024$-bit FLINT/Arb).}
+\label{tab:ladders_summary}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrllrr@{}}
+\toprule
+$B_0$ & Steps & Seqs & Schedule ($r$-blocks) & Bit Range $B_0 \to B_{\mathrm{end}}$ & Saved Seqs & Target $n$ \\
+\midrule
+$81$ & $20$ & $60$ & $3{\times}5 + 3{\times}4 + 5{\times}3 + 9{\times}2$ & $81 \to 1{,}133{,}058$ & $\mathbf{39.27}$ & $41, 42, 43$ \\
+$83$ & $18$ & $54$ & $2{\times}5 + 4{\times}4 + 4{\times}3 + 8{\times}2$ & $83 \to 452{,}089$ & $35.32$ & $44$ \\
+$89$ & $17$ & $50$ & $2{\times}5 + 3{\times}4 + 4{\times}3 + 8{\times}2$ & $89 \to 299{,}489$ & $32.37$ & $45$ \\
+$75$ & $16$ & $35$ & $3{\times}3 + 13{\times}2$ & $75 \to 147{,}211$ & $18.54$ & $\le 40$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Given any starting upper bound $v_0 \le u_0$ and chain length $\ell \ge 1$, let $K_{\mathrm{chain}}(u_0, \ell)$ denote the minimum over the classical bound \eqref{eq:classical_tail} and every certified ladder starting at an entry $B_{\mathrm{idx}} \ge u_0$, taking as many full ladder steps as fit within $\ell$ sequences and finishing the remaining sequences via \eqref{eq:classical_tail}. By Proposition~\ref{prop:ladder_sound}, $K_{\mathrm{chain}}(u_0, \ell)$ is an unconditional upper bound on $\sum_{j=0}^{\ell-1} k_j$.
+
+\subsection{Four-Threshold Pigeonhole Dynamic Program}
+
+For any convergent interval $[q_n, q_{n+1})$ of $\delta = \log_2 3$ ($n \ge 0$), Legendre--Lagrange best approximation ensures that every integer $K \in [q_n, q_{n+1})$ and every integer $p = K + L$ satisfy
+\begin{equation}
+\label{eq:lagrange_lb}
+(K+L) - K\delta \;=\; |p - K\delta| \;\ge\; |p_n - q_n\delta| \;=:\; \Delta_n, \qquad \Lambda \;\ge\; \lambda_n \;:=\; \Delta_n \ln 2.
+\end{equation}
+Notice that we use the two-sided lower bound $|p_n - q_n\delta|$ uniformly for all $n \ge 0$; this is strictly conservative and avoids parity edge cases. From \eqref{eq:lambda_bound} and $x_i \ge X_0$, any $m$-cycle with $K \in [q_n, q_{n+1})$ must satisfy:
+\begin{enumerate}[label=(\alph*), leftmargin=2em]
+\item \textbf{Threshold filter:} $\Delta_n < m\varepsilon = m / (X_0 \ln 2)$, otherwise the interval is immediately empty.
+\item \textbf{Single-minimum bound:} $\min_i x_i < m/\lambda_n$, so $v_{\min} = \log_2(\min_i x_i + 1) < \log_2(m/\lambda_n + 1) =: u_0(m, n)$, yielding the single-minimum upper bound $K \le K_{\mathrm{chain}}(u_0(m, n), m)$.
+\item \textbf{Multi-minimum pigeonhole bound:} Fix any threshold $B \in \{75, 81, 83, 89\}$ ($B > 71$), and let $s$ be the number of local minima $x_i$ in the $m$-cycle satisfying $x_i < 2^B$ (equivalently $v_i \le B$). Since the remaining $m - s$ local minima satisfy $x_i \ge 2^B$, \eqref{eq:lambda_bound} yields
+\[
+\lambda_n \;<\; \sum_{i=0}^{m-1} \frac{1}{x_i} \;\le\; \frac{s}{X_0} + (m - s)\, 2^{-B} \;=\; m\cdot 2^{-B} + s\bigl(X_0^{-1} - 2^{-B}\bigr).
+\]
+Whenever $\lambda_n > m \cdot 2^{-B}$, this forces
+\begin{equation}
+\label{eq:pigeonhole_s}
+s \;\ge\; s_B(m, n) \;:=\; \left\lfloor \frac{\lambda_n - m\cdot 2^{-B}}{X_0^{-1} - 2^{-B}} \right\rfloor + 1.
+\end{equation}
+Those $s \ge s_B(m, n)$ small local minima partition the $m$-cycle into $s$ disjoint contiguous chains of lengths $c_1, \dots, c_s \ge 1$ with $\sum_{r=1}^s c_r = m$, each beginning at a local minimum with $v \le B$. Hence
+\begin{equation}
+\label{eq:pigeonhole_dp}
+K \;\le\; \mathrm{DP}_B[s][m] \;:=\; \max_{\substack{c_1 + \dots + c_s = m \\ c_r \ge 1}} \sum_{r=1}^{s} K_{\mathrm{chain}}(B, c_r).
+\end{equation}
+\end{enumerate}
+Whenever $\min\bigl(K_{\mathrm{chain}}(u_0(m,n), m),\; \min_{B:\, s_B \ge 1} \mathrm{DP}_B[s_B][m]\bigr) < q_n$, no $m$-cycle can exist with $K \in [q_n, q_{n+1})$.
+
+\subsection{Complete \texorpdfstring{$1024$}{1024}-Bit FLINT/Arb Proof of Theorem~\texorpdfstring{\ref{thm:m130}}{1.1}}
+
+The self-contained auditor \texttt{audit\_m130\_arb.c} executes the entire proof of Theorem~\ref{thm:m130} in under $0.6$ seconds using FLINT/Arb rigorous ball arithmetic \cite{Johansson2017}:
+
+\begin{enumerate}[label=\textbf{Step \arabic*.}, leftmargin=4.2em]
+\item \textbf{Convergent generation ($2048$-bit Arb).} All $220$ continued-fraction convergents $p_n/q_n$ ($0 \le n \le 219$) of $\delta = \log_2 3$ are generated from scratch in $2048$-bit Arb, certifying at each step that $\lfloor x_n \rfloor$ contains a unique exact integer via \texttt{arb\_get\_unique\_fmpz}. The terminal denominator ($110$ decimal digits) is
+\[
+q_{219} \;=\; 51{,}433{,}346{,}272\cdots 182{,}347{,}459 \;\approx\; 5.14333 \times 10^{109}.
+\]
+\item \textbf{Ladder transition audit ($1024$-bit Arb).} All $71$ transitions across the four ladders satisfy $B + (\delta - 1)(M - r) - r + r\varepsilon < B_{\mathrm{next}}$ strictly via \texttt{arb\_lt} and form contiguous chains.
+\item \textbf{Finite range $1 \le K < q_{219}$ ($1024$-bit Arb).} For every $m \in \{1, 2, \dots, 130\}$ and every convergent interval $0 \le n \le 218$, the upper bound $K_{\mathrm{ub}}(m, n)$ (evaluated via ball arithmetic, rounding $s_B$ strictly downward via \texttt{arb\_get\_lbound\_arf} with \texttt{ARF\_RND\_FLOOR}) satisfies \texttt{arb\_lt(best\_K, q\_n)}. Table~\ref{tab:bottleneck} records the tightest ratios across $m = 121, \dots, 131$.
+\begin{itemize}[leftmargin=1.5em]
+\item Without pigeonhole ($s = 1$ only), the intervals $n = 41$ and $n = 42$ (where $u_0(m, n) \approx 75.02$ crosses $75$) first fail at $m = 122$, certifying $m \le 121$ unconditionally from a single minimum.
+\item With the pigeonhole bound \eqref{eq:pigeonhole_s}--\eqref{eq:pigeonhole_dp}, intervals $n = 41$ and $n = 42$ force $s_{81} \ge 8$ local minima below $2^{81}$, eliminating both intervals by more than three orders of magnitude. The global bottleneck shifts to $n = 43$ ($q_{43} = 205{,}632{,}218{,}873{,}398{,}596{,}256$, $\Delta_{43} \approx 1.28411 \times 10^{-22}$, $u_0(130, 43) \approx 80.2728 < 81$), which enters the $B_0 = 81$ ladder directly and achieves $K_{\mathrm{ub}} / q_{43} \le 0.944847 < 1$ at $m = 130$ (second tightest: $n = 44$, entering the $B_0 = 83$ ladder with $K_{\mathrm{ub}} / q_{44} \le 0.158856$). At $m = 131$, $n = 43$ survives at $1.497548$.
+\end{itemize}
+\item \textbf{Asymptotic tail $K \ge q_{219}$ via Laurent (2008) Corollary~2.}
+Apply Laurent \cite[Corollary~2, Table~1 with parameter $10$, $C = 25.2$]{Laurent2008} to the linear form $\Lambda = (K + L)\ln 2 - K\ln 3$ with $D = 1$, $\log A_1 = \max\{h(2), |\ln 2|, 1\} = 1$, and $\log A_2 = \max\{h(3), |\ln 3|, 1\} = \ln 3$. Since $(K+L)/K < \delta + 10^{-20} < 1.585$, we have
+\[
+b' \;=\; \frac{K + L}{\ln 3} + \frac{K}{1} \;<\; 2.45\,K \;<\; 3K,
+\]
+and $\ln(3K) + 0.38 > 253 > 10$ for all $K \ge q_{219}$. Hence Laurent's Corollary~2 (using the even more conservative additive constant $0.46 > 0.38$) yields
+\[
+-\ln \Lambda \;\le\; 25.2\,\bigl(\ln(3K) + 0.46\bigr)^2 \ln 3.
+\]
+Using \eqref{eq:lambda_bound}, $v_{\min} = \log_2(\min_i x_i + 1) < \log_2(m/\Lambda + 1) \le \frac{-\ln \Lambda}{\ln 2} + \log_2 m + 1 < \frac{25.2 \ln 3}{\ln 2}(\ln(3K) + 0.46)^2 + 10 =: u_{\mathrm{tail}}(K)$ for all $m \le 130$. Applying the classical bound \eqref{eq:classical_tail},
+\[
+\frac{K_{\mathrm{class}}(u_{\mathrm{tail}}(K), 130)}{K} \;<\; \frac{u_{\mathrm{tail}}(K)}{K} \cdot \frac{\delta^{130} - 1}{\delta - 1}.
+\]
+Because $K \mapsto (\ln(3K) + 0.46)^2 / K$ is strictly decreasing for all $K \ge 2$ (its derivative has numerator $(\ln(3K)+0.46)(2 - \ln(3K) - 0.46) < 0$), it suffices to evaluate the ratio at $K = q_{219}$. In $1024$-bit Arb, \texttt{audit\_m130\_arb.c} certifies
+\[
+\frac{K_{\mathrm{class}}(u_{\mathrm{tail}}(q_{219}), 130)}{q_{219}} \;=\; (8.62568 \pm 2.05 \times 10^{-6}) \times 10^{-78} \;\ll\; 1.
+\]
+This unconditionally rules out all $K \ge q_{219}$ for all $m \le 130$ and completes the proof of Theorem~\ref{thm:m130}. \qed
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Tightest certified ratios $K_{\mathrm{ub}}(m, n)/q_n$ across all $219$ convergent intervals $[q_n, q_{n+1})$ in $1024$-bit FLINT/Arb (rounded strictly upward).}
+\label{tab:bottleneck}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}rccc@{}}
+\toprule
+$m$ & Worst Ratio ($n = 43$) & 2nd Tightest ($n = 44$) & Status \\
+\midrule
+$121$ & $0.014969$ & $0.002517$ & Certified impossible (also single-minimum) \\
+$122$ & $0.023725$ & $0.003989$ & Certified impossible \\
+$125$ & $0.094464$ & $0.015882$ & Certified impossible \\
+$128$ & $0.376118$ & $0.063236$ & Certified impossible \\
+$129$ & $0.596132$ & $0.100227$ & Certified impossible \\
+$\mathbf{130}$ & $\mathbf{0.944847}$ & $\mathbf{0.158856}$ & \textbf{Certified impossible (Theorem~\ref{thm:m130})} \\
+$131$ & $1.497548$ & $0.251780$ & Survives at $n = 43$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[{Audit of Eliahou--Barina Minimum Cycle Length}]
+\label{rem:eliahou}
+Eliahou \cite{Eliahou1993} showed that any nontrivial cycle with minimum element $\ge X_0$ satisfies $\log_2 3 < (K+L)/K < \log_2(3 + X_0^{-1})$, constraining $(K+L)/K$ to lie in a narrow right-hand neighborhood of $\log_2 3$. Our $1024$-bit Arb auditor (\texttt{audit\_m130\_arb.c}) verifies directly at $X_0 = 2^{71}$ that:
+\begin{itemize}[leftmargin=1.5em]
+\item the convergent $p_{21}/q_{21}$ ($K = 6{,}586{,}818{,}670$, $2K+L = 17{,}026{,}679{,}261$) is ruled out;
+\item the semiconvergent $(p_{21}+p_{22})/(q_{21}+q_{22})$ ($K = 72{,}057{,}431{,}991$, $K+L = 114{,}208{,}327{,}604$, $2K+L = 186{,}265{,}759{,}595$) satisfies $(p_{21}+p_{22})/(q_{21}+q_{22}) - \log_2 3 \approx 1.103 \times 10^{-22} < \log_2(3 + 2^{-71}) - \log_2 3 \approx 2.037 \times 10^{-22}$ and therefore survives at pure $X_0 = 2^{71}$ (reaching $p_{23}/q_{23}$ with $2K+L = 355{,}504{,}839{,}929$ requires extending $X_0$ past $1.47 \times 2^{71}$, even accounting for orbit-average refinements).
+\end{itemize}
+Because Eliahou's $K$-bound is independent of $m$, raising $m \ge 131$ does not directly raise the minimum cycle length $2K + L$ past $186{,}265{,}759{,}595$ at $X_0 = 2^{71}$.
+\end{remark}
+
+% ============================================================================
+\section{Krasikov--Lagarias Density Bound \texorpdfstring{$\pi_a(x) \gg x^{0.9295}$}{pi\string_a(x) >> x\string^0.9295} at Level \texorpdfstring{$k = 23$}{k = 23}}
+\label{sec:kl_theory}
+% ============================================================================
+
+\subsection{Self-Contained Integral Proof of the Krasikov--Lagarias Criterion}
+
+Fix an integer $a \ge 1$ with $3 \nmid a$ and a level $k \ge 3$. Let $U_k := (\Z/3^k\Z)^\times$ denote the group of $2 \cdot 3^{k-1}$ unit residue classes modulo $3^k$, and let
+\[
+A_k \;:=\; \bigl\{r \in U_k : r \equiv 2 \text{ or } 8 \pmod 9\bigr\} \qquad \bigl(|A_k| = 2 \cdot 3^{k-2}\bigr)
+\]
+denote the \emph{active} unit classes (one-third of $U_k$). For each $r \in U_k$ and real $t > 0$, define the restricted counting functions
+\[
+f_r(t) \;:=\; \#\bigl\{1 \le n \le t : n \equiv r \pmod{3^k},\; \exists\, j \ge 0,\; T^j(n) = a\bigr\},
+\]
+with $f_r(t) = f_r^{\mathrm{even}}(t) + f_r^{\mathrm{odd}}(t)$ splitting by parity of $n$, so $\pi_a(t) \ge \sum_{r \in U_k} f_r(t)$.
+
+For each active $r \in A_k$, write $s_0(r) := \bigl((2r - 1)/3\bigr) \bmod 3^{k-1}$ and define its three lifted odd-preimage classes modulo $3^k$ by
+\[
+s_j(r) \;:=\; s_0(r) + j \cdot 3^{k-1} \qquad (j \in \{0, 1, 2\}).
+\]
+As formally verified in \texttt{CollatzKrasikov.lean} (\texttt{odd\_preimage\_exact} and \texttt{odd\_preimage\_lifts\_are\_units}), for every $r \in A_k$ and $j \in \{0, 1, 2\}$ we have $s_j(r) \in U_k$, and the $2 \cdot 3^{k-2}$ triples $\{s_0(r), s_1(r), s_2(r)\}$ partition $U_k$ bijectively (each unit $s \in U_k$ maps uniquely to $r = 2^{-1}(3s + 1) \bmod 3^k \in A_k$).
+
+\begin{theorem}[{Explicit Krasikov--Lagarias Bellman Criterion}]
+\label{thm:kl_criterion}
+Fix $k \ge 2$, $\alpha \in (0, 1)$, $\delta_0 > 0$, and positive weights $H : U_k \to \R_{>0}$ satisfying:
+\begin{enumerate}[label=(\roman*), leftmargin=2em]
+\item for every non-active class $r \in U_k \setminus A_k$: $\; 2^{-\alpha} H(2r \bmod 3^k) \;\ge\; H(r)$;
+\item for every active class $r \in A_k$:
+\begin{equation}
+\label{eq:bellman_active}
+2^{-\alpha} H(2r \bmod 3^k) \;+\; \left(\frac{3}{2}\right)^{\alpha} \min_{j \in \{0, 1, 2\}} H\bigl(s_j(r)\bigr) \;\ge\; (1 + \delta_0)\, H(r).
+\end{equation}
+\end{enumerate}
+Then for every integer $a \ge 1$ with $3 \nmid a$, setting $s(a) \in \{0, 1, 2, 3\}$ to be the least nonnegative integer with $a^* := 2^{s(a)} a \equiv 2 \text{ or } 8 \pmod 9$, we have for all real $x \ge 2a^*$ (in particular, all $x \ge 16a$):
+\begin{equation}
+\label{eq:explicit_kl}
+\pi_a(x) \;\ge\; \delta_0 \, \frac{H(a^* \bmod 3^k)}{\max_{r \in U_k} H(r)} \left(\frac{x}{a^*}\right)^{\alpha}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+We first establish two exact pointwise preimage inequalities valid for every real $t > 0$ with zero error terms:
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Even preimages.} For every $r \in U_k$, if $1 \le n \le t/2$ satisfies $n \equiv r \pmod{3^k}$ and $T^j(n) = a$, then $m = 2n \le t$ is even, satisfies $m \equiv 2r \pmod{3^k}$, and $T^{j+1}(m) = a$. Injectivity yields $f_{2r}^{\mathrm{even}}(t) \ge f_r(t/2)$.
+\item \emph{Odd preimages.} For every $r \in A_k$, if $1 \le y \le \frac{3}{2} t$ satisfies $y \equiv r \pmod{3^k}$ and $T^j(y) = a$, then $r \equiv 2 \pmod 3$ forces $y \ge 2$ and $3 \mid (2y - 1)$. Thus $n := (2y - 1)/3 \ge 1$ is odd, satisfies $n < \frac{2}{3} y \le t$, $T(n) = y$ (so $T^{j+1}(n) = a$), and $n \bmod 3^k \in \{s_0(r), s_1(r), s_2(r)\} \subset U_k$. Injectivity yields
+\[
+\sum_{j=0}^{2} f_{s_j(r)}^{\mathrm{odd}}(t) \;\ge\; f_r\!\left(\frac{3t}{2}\right).
+\]
+\end{itemize}
+Set $\Phi(t) := \sum_{r \in U_k} H(r) f_r(t)$ and $M(r) := \min_{j \in \{0,1,2\}} H(s_j(r))$. Splitting $\Phi(t)$ into even and odd contributions, re-indexing the even sum by $u = 2r \bmod 3^k$, and partitioning the odd sum over the disjoint fibers $\{s_0(r), s_1(r), s_2(r)\}$ ($r \in A_k$) gives, for every $t > 0$,
+\begin{equation}
+\label{eq:pointwise_phi}
+\sum_{r \in U_k} H(r) f_r(t) \;\ge\; \sum_{r \in U_k} H(2r) f_r\!\left(\frac{t}{2}\right) \;+\; \sum_{r \in A_k} M(r) f_r\!\left(\frac{3t}{2}\right).
+\end{equation}
+Since $f_r(t) = 0$ on $(0, 1)$, all integrals $J_r(u, v) := \int_u^v f_r(t) t^{-\alpha - 1}\,dt$ converge for $0 \le u \le v < \infty$. Multiplying \eqref{eq:pointwise_phi} by $t^{-\alpha - 1}$ and integrating over $t \in (0, x]$ using the substitutions $u = t/2$ and $u = 3t/2$ gives
+\begin{align*}
+\sum_{r \in U_k} H(r) J_r(0, x) &\;\ge\; \sum_{r \in U_k} 2^{-\alpha} H(2r)\bigl(J_r(0, x) - J_r(x/2, x)\bigr) \\
+&\qquad +\; \sum_{r \in A_k} \left(\frac{3}{2}\right)^{\alpha} M(r)\bigl(J_r(0, x) + J_r(x, 3x/2)\bigr).
+\end{align*}
+Rearranging terms yields
+\begin{align*}
+\sum_{r \in U_k} 2^{-\alpha} H(2r)\, J_r(x/2, x) &\;\ge\; \sum_{r \in U_k} \Bigl(2^{-\alpha} H(2r) + \1_{r \in A_k}\left(\frac{3}{2}\right)^{\alpha} M(r) - H(r)\Bigr) J_r(0, x) \\
+&\qquad +\; \sum_{r \in A_k} \left(\frac{3}{2}\right)^{\alpha} M(r)\, J_r(x, 3x/2).
+\end{align*}
+By hypotheses (i)--(ii), every coefficient in the first sum on the right is nonnegative, and for $r^* := a^* \bmod 3^k \in A_k$ it is at least $\delta_0 H(r^*)$. Since $a^* = 2^{s(a)} a$ reaches $a$ in $s(a)$ even steps, we have $f_{r^*}(t) \ge 1$ for all $t \ge a^*$. For any $x \ge 2a^*$, dropping all other nonnegative terms on the right gives
+\[
+\text{RHS} \;\ge\; \delta_0 H(r^*) \int_{a^*}^{2a^*} t^{-\alpha - 1}\,dt \;=\; \delta_0 H(r^*) \frac{1 - 2^{-\alpha}}{\alpha}\, (a^*)^{-\alpha}.
+\]
+On the left, monotonicity $f_r(t) \le f_r(x)$ for $t \in [x/2, x]$ yields
+\begin{align*}
+\text{LHS} &\;\le\; \sum_{r \in U_k} 2^{-\alpha} H(2r)\, f_r(x) \int_{x/2}^{x} t^{-\alpha - 1}\,dt \\
+&\;=\; \frac{1 - 2^{-\alpha}}{\alpha}\, x^{-\alpha} \sum_{r \in U_k} H(2r)\, f_r(x) \;\le\; \frac{1 - 2^{-\alpha}}{\alpha}\, H_{\max}\, x^{-\alpha}\, \pi_a(x).
+\end{align*}
+Canceling the common factor $(1 - 2^{-\alpha})/\alpha$ produces \eqref{eq:explicit_kl}.
+\end{proof}
+
+\subsection{Exact \texorpdfstring{$3\times$}{3x} Algebraic Reduction and \texorpdfstring{$6$}{6}-Unrolled Modulo-\texorpdfstring{$27$}{27} Algebra}
+
+For every unit $r \in U_k$, define $s(r) := \mathrm{stepsToActive}(r) \in \{0, 1, 2, 3\}$ by
+\[
+s(r) \;=\; \begin{cases}
+0 & \text{if } r \equiv 2, 8 \pmod 9, \\
+1 & \text{if } r \equiv 1, 4 \pmod 9, \\
+2 & \text{if } r \equiv 5 \pmod 9, \\
+3 & \text{if } r \equiv 7 \pmod 9.
+\end{cases}
+\]
+Direct inspection modulo $9$ shows that $2^{s(r)} r \equiv 2 \text{ or } 8 \pmod 9$ for every unit $r \in U_k$, and $s(r) = 1 + s(2r)$ for every non-active unit $r \in U_k \setminus A_k$. Given any positive weight vector $h : A_k \to \R_{>0}$ on the $N := |A_k| = 2 \cdot 3^{k-2}$ active states alone, define its exact lift to all $3N = 2 \cdot 3^{k-1}$ units $r \in U_k$ by
+\begin{equation}
+\label{eq:lift_def}
+H(r) \;:=\; 2^{-\alpha\, s(r)}\, h\bigl(2^{s(r)} r \bmod 3^k\bigr).
+\end{equation}
+
+\begin{proposition}[{Exact $3\times$ Reduction and Modulo-$27$ Transition Map}]
+\label{prop:mod27}
+For every $k \ge 3$ and every positive vector $h : A_k \to \R_{>0}$, the lifted weights \eqref{eq:lift_def} satisfy:
+\begin{enumerate}[label=(\alph*), leftmargin=2em]
+\item \textup{(Exact non-active elimination)} For every $r \in U_k \setminus A_k$, $2^{-\alpha} H(2r \bmod 3^k) = H(r)$ holds identically.
+\item \textup{(Closed active system)} Index the $N = 2 \cdot 3^{k-2}$ active residues by pairs $(q, b) \in [0, 3^{k-2}) \times \{0, 1\}$ via $r(q, b) = 9q + (2 \text{ if } b = 0 \text{ else } 8)$, grouped into $3^{k-3}$ blocks of $6$ residues $r = 27u + d$ ($d \in \{2, 8, 11, 17, 20, 26\}$, $0 \le u < 3^{k-3}$). Then the lifted Bellman operator $(\mathcal{T}_\alpha h)(r) := 2^{-\alpha} H(2r) + (3/2)^{\alpha} \min_{j \in \{0,1,2\}} H(s_j(r))$ depends exclusively on $h$ via the six explicit division-free transitions in Table~\ref{tab:mod27}.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Part~(a) follows immediately from $s(r) = 1 + s(2r)$ for $r \in U_k \setminus A_k$ (formally proved in scaled integer arithmetic as \texttt{liftWeight\_nonactive\_exact} in \texttt{CollatzKrasikov.lean}). For part~(b), since $k \ge 3$ implies $9 \mid 3^{k-1}$, all three odd-preimage lifts $s_j(r) = s_0(r) + j \cdot 3^{k-1}$ share the same residue modulo $9$ and hence the same $s_o := s(s_0(r)) \in \{0, 1, 2, 3\}$. Moreover, multiplication by $2^{s_o}$ permutes the three cosets $\{0, 1, 2\} \cdot 3^{k-1} \pmod{3^k}$ (\texttt{pow2\_permutes\_mod3\_cosets} in \texttt{CollatzKrasikov.lean}), so $\min_{j \in \{0,1,2\}} H(s_j(r)) = 2^{-\alpha s_o} \min_{j \in \{0,1,2\}} h\bigl(2^{s_o} s_0(r) + j \cdot 3^{k-1} \bmod 3^k\bigr)$. All six even and six odd target formulas in Table~\ref{tab:mod27} are formally verified for all $u \in \N$ in \texttt{CollatzKrasikov.lean} (\texttt{mod27\_even\_transitions\_exact} and \texttt{mod27\_odd\_transitions\_exact}).
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Exact $6$-unrolled modulo-$27$ active-state transitions for $r = 27u + d$ ($q = 3u + \lfloor d/9 \rfloor$, $k \ge 3$). Both even and odd branches reduce completely to the $N = 2 \cdot 3^{k-2}$ active states; all $12$ formulas are formally verified in \texttt{CollatzKrasikov.lean}.}
+\label{tab:mod27}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$d \pmod{27}$ & $(q, b)$ & Even Target $(q', b')$ & Even Wt & $m = (2r{-}1)/3$ & $s(m)$ & Odd Base $(q_o, b_o)$ & Odd Wt \\
+\midrule
+$2$  & $(3u,\, 0)$   & $(4q,\, 1) \bmod 3^{k-2}$     & $2^{-2\alpha}$ & $18u + 1$  & $1$ & $(4u,\, 0) \bmod 3^{k-3}$      & $(3/2)^\alpha 2^{-\alpha}$ \\
+$8$  & $(3u,\, 1)$   & $(16q+14,\, 0) \bmod 3^{k-2}$ & $2^{-4\alpha}$ & $18u + 5$  & $2$ & $(8u+2,\, 0) \bmod 3^{k-3}$    & $(3/2)^\alpha 2^{-2\alpha}$ \\
+$11$ & $(3u{+}1,\, 0)$ & $(4q,\, 1) \bmod 3^{k-2}$     & $2^{-2\alpha}$ & $18u + 7$  & $3$ & $(16u+6,\, 0) \bmod 3^{k-3}$   & $(3/2)^\alpha 2^{-3\alpha}$ \\
+$17$ & $(3u{+}1,\, 1)$ & $(16q+14,\, 0) \bmod 3^{k-2}$ & $2^{-4\alpha}$ & $18u + 11$ & $0$ & $(2u+1,\, 0) \bmod 3^{k-3}$    & $(3/2)^\alpha$ \\
+$20$ & $(3u{+}2,\, 0)$ & $(4q,\, 1) \bmod 3^{k-2}$     & $2^{-2\alpha}$ & $18u + 13$ & $1$ & $(4u+2,\, 1) \bmod 3^{k-3}$    & $(3/2)^\alpha 2^{-\alpha}$ \\
+$26$ & $(3u{+}2,\, 1)$ & $(16q+14,\, 0) \bmod 3^{k-2}$ & $2^{-4\alpha}$ & $18u + 17$ & $0$ & $(2u+1,\, 1) \bmod 3^{k-3}$    & $(3/2)^\alpha$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[{Structural Decoupling at Modulo $27$}]
+Notice from Table~\ref{tab:mod27} that classes $d \equiv 8, 17 \pmod{27}$ depend \emph{exclusively} on $b = 0$ ($2 \pmod 9$) states, permitting a further exact $4.5\times$ memory reduction (not $9\times$, since $d \equiv 20, 26 \pmod{27}$ couple on $b = 1$) at the expense of recomputing their $3$-way minima on the fly. Because the $3\times$-reduced representation fits comfortably in $155.9\,\mathrm{GiB}$ at $k = 23$ with zero extra random reads, we retain the cleaner $3\times$-reduced representation in \texttt{krasikov\_jacobi\_cert.c}.
+\end{remark}
+
+\subsection{Zero-Copy Jacobi Solver and Exact \texorpdfstring{$128$}{128}-Bit / \texorpdfstring{$256$}{256}-Bit Arb Certification}
+
+Our solver and verifier \texttt{krasikov\_jacobi\_cert.c} proceeds by multilevel continuation across $k = 4, 5, \dots, 23$:
+\begin{enumerate}[label=(\arabic*), leftmargin=2em]
+\item \textbf{Multilevel warm start.} After finishing level $k - 1$, the active vector $h^{(k-1)}$ of length $N_{k-1}$ is lifted periodically by $3$-fold replication into $h^{(k)}$ of length $N_k = 3 N_{k-1}$.
+\item \textbf{Zero-copy, division-free Jacobi iteration.} Each sweep computes $h_{\mathrm{new}}[i] = \sigma^{-1} (\mathcal{T}_\alpha h_{\mathrm{cur}})[i]$ directly from Table~\ref{tab:mod27} using incremental modular counters (zero integer divisions or remainders in the hot loop), tracks the exact Collatz--Wielandt bounds $r_{\min} = \min_i (\mathcal{T}_\alpha h)[i]/h[i]$ and $r_{\max} = \max_i (\mathcal{T}_\alpha h)[i]/h[i]$ via branch-predicted comparisons, swaps pointers $h_{\mathrm{cur}} \leftrightarrow h_{\mathrm{new}}$, and normalizes on the fly using $\sigma_{\mathrm{next}} = \mathrm{mean}(h_{\mathrm{new}})$.
+\item \textbf{In-place exact $128$-bit integer + $256$-bit Arb certification.} Once $r_{\min} > 1.000025$, the ping-pong buffer $h_{\mathrm{new}}$ is \emph{freed}, halving memory during verification. Using $256$-bit FLINT/Arb ball arithmetic and scale $Q := 10^{15}$, we compute rigorous integer lower bounds
+\[
+W_e \;:=\; \left\lfloor Q \cdot w_e(\alpha) \right\rfloor_{\mathrm{Arb}} \;\le\; Q \cdot w_e(\alpha)
+\]
+for all six distinct transition weights in Table~\ref{tab:mod27}. We then quantize $h_{\mathrm{cur}}$ \emph{in place} to positive $32$-bit integers $H[i] \in [1, 3 \times 10^9]$ and check, in exact unsigned $128$-bit arithmetic (with maximum product $< 2 \times 10^{15} \cdot 3 \times 10^9 = 6 \times 10^{24} \ll 2^{128}$), that for \emph{every} active state $i \in \{0, \dots, N_k - 1\}$,
+\begin{equation}
+\label{eq:cert_128}
+W_{\mathrm{ev}}(i)\, H[\mathrm{ev}(i)] \;+\; W_{\mathrm{od}}(i)\, \min_{j \in \{0,1,2\}} H[\mathrm{od}(i) + j\cdot \mathrm{stride}] \;\ge\; (Q + 1000)\, H[i].
+\end{equation}
+\end{enumerate}
+Zero failures in \eqref{eq:cert_128} unconditionally implies hypothesis~(ii) of Theorem~\ref{thm:kl_criterion} with $\delta_0 \ge 1000 / Q = 10^{-12}$ (and in fact with the observed minimum ratio minus $1$), while Proposition~\ref{prop:mod27}(a) gives hypothesis~(i) identically!
+
+Table~\ref{tab:kl_ladder} presents our exact certified ladder across $k = 11, 15, 18, 19, 20, 21, 22, 23$.
+
+\begin{table}[ht]
+\centering
+\caption{Exact $128$-bit integer + $256$-bit FLINT/Arb Krasikov--Lagarias certification ladder. All runs achieved $0$ failures across every active residue class.}
+\label{tab:kl_ladder}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}rrrrcrrrr@{}}
+\toprule
+$k$ & Active $N$ & Full Units & Certified $\alpha$ & $\lambda = 2^\alpha$ & Fails & $\min$ Ratio & $H_{\min}$ / Dyn & RAM \\
+\midrule
+$11$ & $39{,}366$ & $118{,}098$ & $0.8417050$ & $1.7921669$ & $0$ & $1.000013698$ & --- & $<0.01\,\mathrm{G}$ \\
+$15$ & $3{,}188{,}646$ & $9{,}565{,}938$ & $0.8811460$ & $1.8418380$ & $0$ & $1.000004526$ & --- & $0.02\,\mathrm{G}$ \\
+$18$ & $86{,}093{,}442$ & $258{,}280{,}326$ & $0.9028000$ & $1.8696912$ & $0$ & $1.000066710$ & --- & $0.6\,\mathrm{G}$ \\
+$19$ & $258{,}280{,}326$ & $774{,}840{,}978$ & $0.9092000$ & $1.8780038$ & $0$ & $1.000049898$ & --- & $1.9\,\mathrm{G}$ \\
+$20$ & $774{,}840{,}978$ & $2{,}324{,}522{,}934$ & $183/200 = 0.9150$ & $1.8855691$ & $0$ & $1.000028002$ & --- & $5.8\,\mathrm{G}$ \\
+$21$ & $2{,}324{,}522{,}934$ & $6{,}973{,}568{,}802$ & $23/25 = 0.9200$ & $1.8921153$ & $0$ & $1.000041831$ & $1{,}097{,}068$ / $2734.6$ & $17.3\,\mathrm{G}$ \\
+$\mathbf{22}$ & $\mathbf{6{,}973{,}568{,}802}$ & $\mathbf{20{,}920{,}706{,}406}$ & $\mathbf{37/40 = 0.9250}$ & $\mathbf{1.8986842}$ & $\mathbf{0}$ & $\mathbf{1.000032992}$ & $720{,}625$ / $4163.1$ & $52.0\,\mathrm{G}$ \\
+$\mathbf{23}$ & $\mathbf{20{,}920{,}706{,}406}$ & $\mathbf{62{,}762{,}119{,}218}$ & $\mathbf{1859/2000 = 0.9295}$ & $\mathbf{1.9046158}$ & $\mathbf{0}$ & $\mathbf{1.000032066}$ & $477{,}167$ / $6287.1$ & $155.9\,\mathrm{G}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of Theorem~\ref{thm:kl_k23}]
+At level $k = 23$ with $\alpha = 1859/2000 = 0.9295$, \texttt{krasikov\_jacobi\_cert.c} converges in $92$ Jacobi sweeps ($4{,}417.1\,\mathrm{s}$ on $12$ cores, peaking at $155.9\,\mathrm{GiB}$ RAM) and completes the in-place exact $128$-bit integer plus $256$-bit FLINT/Arb verification pass over all $N = 20{,}920{,}706{,}406$ active states in $68.9\,\mathrm{s}$ with $0$ failures, minimum ratio $1.000032066$, $H_{\min} = 477{,}167$, and active dynamic range $H_{\max}/H_{\min} = 6287.1$. By Proposition~\ref{prop:mod27}, lifting $H$ via \eqref{eq:lift_def} yields positive weights on all $62{,}762{,}119{,}218$ units of $(\Z/3^{23}\Z)^\times$ satisfying Theorem~\ref{thm:kl_criterion} with $\delta_0 \ge 3.206 \times 10^{-5}$. Because $2^{-\alpha s(r)} \le 1$, we have $\max_{r \in U_{23}} H(r) = \max_{r \in A_{23}} h(r) = H_{\max}$, while the active class $r^* = a^* \bmod 3^{23} \in A_{23}$ satisfies $H(r^*) = h(r^*) \ge H_{\min}$. Substituting into \eqref{eq:explicit_kl} gives \eqref{eq:kl_main_bound} with $c_a \ge \delta_0 / (6287.1 \cdot (a^*)^{0.9295})$ for every $a \ge 1$ with $3 \nmid a$ and all $x \ge 2a^*$. In particular, for $a = 1$ we have $a^* = 2$, so \eqref{eq:explicit_kl} applies for all $x \ge 4$ with
+\[
+c_1 \;\ge\; \frac{3.206 \times 10^{-5}}{6287.1 \cdot 2^{0.9295}} \;\approx\; 2.677 \times 10^{-9} \;>\; 2.6 \times 10^{-9}. \qedhere
+\]
+\end{proof}
+
+\begin{remark}[{Critical Exponent Scaling at $k = 23$}]
+During the $k = 23$ run, the initial trial target $\alpha = 0.9300$ triggered adaptive back-off at sweep $48$ when the Collatz--Wielandt upper bound dropped to $r_{\max} = 1.0000376$, tightly bracketing the true level-$23$ spectral threshold at $\alpha_{\mathrm{crit}}(23) \approx 0.92968$. Across $k = 18, \dots, 23$, the deficit $1 - \alpha_{\mathrm{crit}}(k)$ contracts geometrically by a factor of $\approx 0.9396$ per level, consistent with $\lim_{k \to \infty} \alpha_{\mathrm{crit}}(k) = 1$.
+\end{remark}
+
+% ============================================================================
+\section{Standalone Formal Verification in Lean~4.35.0}
+\label{sec:lean}
+% ============================================================================
+
+To eliminate algebraic, indexing, and boundary-condition errors in both computational pipelines, we formalized the entire load-bearing mathematical core of both theorems in two self-contained Lean~4.35.0 files with zero external dependencies (no Mathlib), zero \texttt{sorry}s, and zero \texttt{native\_decide}:
+\begin{itemize}[leftmargin=1.5em]
+\item \texttt{CollatzTerras.lean} ($23$ public theorems; verifies in $1.63\,\mathrm{s}$ under \texttt{lean -j 2});
+\item \texttt{CollatzKrasikov.lean} ($16$ public theorems; verifies in $1.51\,\mathrm{s}$ under \texttt{lean -j 2}).
+\end{itemize}
+Every theorem depends exclusively on the standard Lean~4 core axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound} (with finite kernel checks depending on no axioms at all). Importantly, both files also include \emph{non-vacuity certificates} separating the $3x + 1$ problem from the $3x - 1$ and $5x + 1$ maps:
+\begin{itemize}[leftmargin=1.5em]
+\item \texttt{nonvacuity\_3x\_minus\_1\_cycles} proves that $3x - 1$ possesses nontrivial positive cycles at $x = 5$ ($2^3 < 3^2$) and $x = 17$ ($2^{11} < 3^7$), explicitly violating Lemma~\ref{lem:cycle_bounds}(b)'s inequality $3^K < 2^{K+L}$;
+\item \texttt{nonvacuity\_5x1\_subcritical\_at\_075} and \texttt{target\_3x1\_supercritical\_at\_075} prove in pure integer arithmetic that at $\alpha = 3/4$, the branching sum $2^{-3/4} + \frac{1}{5}(5/2)^{3/4} < 993/1000 < 1$ is strictly subcritical for $5x + 1$ (ruling out any Bellman certificate at $\alpha = 3/4$), whereas $2^{-3/4} + \frac{1}{3}(3/2)^{3/4} > 3137/3000 > 1$ is strictly supercritical for $3x + 1$.
+\end{itemize}
+Table~\ref{tab:lean_theorems} lists all $22$ axiom-audited top-level theorems across the two files.
+
+\begin{table}[!htbp]
+\centering
+\caption{Axiom-audited top-level theorems in \texttt{CollatzTerras.lean} ($23$ public theorems total) and \texttt{CollatzKrasikov.lean} ($16$ public theorems total), compiled on standalone Lean~4.35.0.}
+\label{tab:lean_theorems}
+\scriptsize
+\renewcommand{\arraystretch}{0.92}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llp{0.46\textwidth}@{}}
+\toprule
+File & Theorem Identifier & Certified Statement \\
+\midrule
+\multirow{13}{*}{\texttt{CollatzTerras.lean}}
+  & \texttt{terras\_parity\_iff\_mod\_pow2} & Terras bijection: $\mathrm{parityVec}(x, M) = \mathrm{parityVec}(y, M) \iff x \equiv y \pmod{2^M}$ \\
+  & \texttt{odd\_run\_identity} & $x + 1 = 2^k a \implies T^k(x) + 1 = 3^k a$ with $k$ odd steps \\
+  & \texttt{even\_run\_identity} & $y = 2^l x' \implies T^l(y) = x'$ with $l$ even steps \\
+  & \texttt{seq\_transition\_exact} & $2^{k+l} x' + 2^k = 3^k(x+1)$ and $3^k x < 2^{k+l} x' < 3^k(x+1)$ \\
+  & \texttt{m\_cycle\_product\_bounds} & $3^K < 2^{K+L}$ and $2^{K+L}\prod x_i < 3^K \prod (x_i+1)$ \\
+  & \texttt{cycle\_min\_element\_global\_bound} & $(\forall i,\, x_i \ge X_0) \implies X_0^m 2^{K+L} < 3^K (X_0 + 1)^m$ \\
+  & \texttt{terras\_prefix\_ceiling\_sound} & Zero-hit modular certificate implies prefix ceiling for all $x_0 < 2^B$ \\
+  & \texttt{terras\_r2\_backward\_congr} & Exact closed-form $r = 2$ backward-run congruence mod $2^M$ \\
+  & \texttt{terras\_r3\_backward\_congr} & Exact closed-form $r = 3$ backward-run congruence mod $2^M$ \\
+  & \texttt{concrete\_r2\_ceiling\_B6} & Kernel \texttt{decide} certificate at $B = 6, r = 2, M = 12$ \\
+  & \texttt{concrete\_r3\_ceiling\_B6} & Kernel \texttt{decide} certificate at $B = 6, r = 3, M = 17$ \\
+  & \texttt{nonvacuity\_3x\_minus\_1\_cycles} & $3x - 1$ cycles at $x = 5, 17$ violating $3^K < 2^{K+L}$ \\
+  & \texttt{nonvacuity\_5x\_plus\_1\_cycles} & $5x + 1$ nontrivial positive cycles at $x = 13, 17$ \\
+\midrule
+\multirow{9}{*}{\texttt{CollatzKrasikov.lean}}
+  & \texttt{liftWeight\_nonactive\_exact} & Exact $3\times$ lift identity on all non-active units $r \equiv 1, 4, 5, 7 \pmod 9$ \\
+  & \texttt{odd\_preimage\_exact} & $r \equiv 2 \pmod 3 \implies m = (2r-1)/3$ odd with $(3m+1)/2 = r$ \\
+  & \texttt{odd\_preimage\_lifts\_are\_units} & $r \equiv 2, 8 \pmod 9 \implies$ all $3$ lifts $s_j(r)$ are units mod $3$ \\
+  & \texttt{concrete\_kl\_cert\_k3\_alpha\_060} & Kernel \texttt{decide} Bellman certificate at $k = 3$, $\alpha = 3/5 = 0.60$ \\
+  & \texttt{nonvacuity\_5x1\_subcritical\_at\_075} & Pure integer proof that $5x + 1$ is subcritical at $\alpha = 3/4$ \\
+  & \texttt{target\_3x1\_supercritical\_at\_075} & Pure integer proof that $3x + 1$ is supercritical at $\alpha = 3/4$ \\
+  & \texttt{mod27\_even\_transitions\_exact} & All $6$ unrolled mod-$27$ even transitions for all $k \ge 3, u \in \N$ \\
+  & \texttt{mod27\_odd\_transitions\_exact} & All $6$ unrolled mod-$27$ odd transitions for all $k \ge 3, u \in \N$ \\
+  & \texttt{pow2\_permutes\_mod3\_cosets} & Multiplication by $2^s$ permutes $\{0,1,2\}\cdot 3^{k-1} \pmod{3^k}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\clearpage
+\appendix
+\section{Complete Table of the \texorpdfstring{$71$}{71} Certified Terras Prefix-Ladder Steps}
+\label{app:ladders}
+% ============================================================================
+
+For complete reproducibility, Table~\ref{tab:all_71_steps} lists all $71$ exact transitions $(r, B, M, B_{\mathrm{next}})$ across the four certified ladders ($B_0 = 81, 83, 89, 75$). Each tuple certifies via \texttt{terras\_super\_ladder.c} that zero odd integers $x_0 < 2^B$ have $\le 2r - 1$ runs in their first $M$ compressed parity bits, and via \texttt{audit\_m130\_arb.c} in $1024$-bit Arb that $B + (\delta - 1)(M - r) - r + r\varepsilon < B_{\mathrm{next}}$.
+
+\begin{table}[!htbp]
+\centering
+\caption{All $71$ certified Terras $2$-adic multi-sequence prefix-ladder steps $(r, B, M, B_{\mathrm{next}})$.}
+\label{tab:all_71_steps}
+\scriptsize
+\renewcommand{\arraystretch}{0.92}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}crrrrcrrrr@{}}
+\toprule
+\multicolumn{5}{c}{\textbf{Ladder $B_0 = 81$ ($20$ steps, $60$ seqs, saves $39.27$)}} & \multicolumn{5}{c}{\textbf{Ladder $B_0 = 83$ ($18$ steps, $54$ seqs, saves $35.32$)}} \\
+\cmidrule(r){1-5}\cmidrule(l){6-10}
+$r$ & $B$ & $M$ & $B_{\mathrm{next}}$ & Cum.\ Seqs & $r$ & $B$ & $M$ & $B_{\mathrm{next}}$ & Cum.\ Seqs \\
+\midrule
+$5$ & $81$ & $120$ & $144$ & $5$ & $5$ & $83$ & $122$ & $147$ & $5$ \\
+$5$ & $144$ & $188$ & $247$ & $10$ & $5$ & $147$ & $192$ & $252$ & $10$ \\
+$5$ & $247$ & $298$ & $414$ & $15$ & $4$ & $252$ & $292$ & $417$ & $14$ \\
+$4$ & $414$ & $459$ & $677$ & $19$ & $4$ & $417$ & $460$ & $680$ & $18$ \\
+$4$ & $677$ & $724$ & $1{,}095$ & $23$ & $4$ & $680$ & $725$ & $1{,}098$ & $22$ \\
+$4$ & $1{,}095$ & $1{,}146$ & $1{,}760$ & $27$ & $4$ & $1{,}098$ & $1{,}152$ & $1{,}766$ & $26$ \\
+$3$ & $1{,}760$ & $1{,}800$ & $2{,}809$ & $30$ & $3$ & $1{,}766$ & $1{,}806$ & $2{,}818$ & $29$ \\
+$3$ & $2{,}809$ & $2{,}851$ & $4{,}472$ & $33$ & $3$ & $2{,}818$ & $2{,}860$ & $4{,}487$ & $32$ \\
+$3$ & $4{,}472$ & $4{,}518$ & $7{,}111$ & $36$ & $3$ & $4{,}487$ & $4{,}531$ & $7{,}133$ & $35$ \\
+$3$ & $7{,}111$ & $7{,}158$ & $11{,}294$ & $39$ & $3$ & $7{,}133$ & $7{,}180$ & $11{,}329$ & $38$ \\
+$3$ & $11{,}294$ & $11{,}344$ & $17{,}926$ & $42$ & $2$ & $11{,}329$ & $11{,}355$ & $17{,}969$ & $40$ \\
+$2$ & $17{,}926$ & $17{,}952$ & $28{,}425$ & $44$ & $2$ & $17{,}969$ & $17{,}995$ & $28{,}493$ & $42$ \\
+$2$ & $28{,}425$ & $28{,}454$ & $45{,}067$ & $46$ & $2$ & $28{,}493$ & $28{,}521$ & $45{,}174$ & $44$ \\
+$2$ & $45{,}067$ & $45{,}098$ & $71{,}445$ & $48$ & $2$ & $45{,}174$ & $45{,}204$ & $71{,}614$ & $46$ \\
+$2$ & $71{,}445$ & $71{,}479$ & $113{,}255$ & $50$ & $2$ & $71{,}614$ & $71{,}645$ & $113{,}521$ & $48$ \\
+$2$ & $113{,}255$ & $113{,}285$ & $179{,}520$ & $52$ & $2$ & $113{,}521$ & $113{,}558$ & $179{,}946$ & $50$ \\
+$2$ & $179{,}520$ & $179{,}555$ & $284{,}550$ & $54$ & $2$ & $179{,}946$ & $179{,}980$ & $285{,}225$ & $52$ \\
+$2$ & $284{,}550$ & $284{,}585$ & $451{,}019$ & $56$ & $2$ & $285{,}225$ & $285{,}261$ & $452{,}089$ & $54$ \\
+$2$ & $451{,}019$ & $451{,}055$ & $714{,}867$ & $58$ & \multicolumn{5}{c}{} \\
+$2$ & $714{,}867$ & $714{,}906$ & $1{,}133{,}058$ & $60$ & \multicolumn{5}{c}{} \\
+\midrule
+\multicolumn{5}{c}{\textbf{Ladder $B_0 = 89$ ($17$ steps, $50$ seqs, saves $32.37$)}} & \multicolumn{5}{c}{\textbf{Ladder $B_0 = 75$ ($16$ steps, $35$ seqs, saves $18.54$)}} \\
+\cmidrule(r){1-5}\cmidrule(l){6-10}
+$r$ & $B$ & $M$ & $B_{\mathrm{next}}$ & Cum.\ Seqs & $r$ & $B$ & $M$ & $B_{\mathrm{next}}$ & Cum.\ Seqs \\
+\midrule
+$5$ & $89$ & $128$ & $156$ & $5$ & $3$ & $75$ & $101$ & $130$ & $3$ \\
+$5$ & $156$ & $201$ & $266$ & $10$ & $3$ & $130$ & $154$ & $216$ & $6$ \\
+$4$ & $266$ & $310$ & $441$ & $14$ & $3$ & $216$ & $244$ & $354$ & $9$ \\
+$4$ & $441$ & $486$ & $719$ & $18$ & $2$ & $354$ & $372$ & $569$ & $11$ \\
+$4$ & $719$ & $767$ & $1{,}162$ & $22$ & $2$ & $569$ & $589$ & $911$ & $13$ \\
+$3$ & $1{,}162$ & $1{,}197$ & $1{,}858$ & $25$ & $2$ & $911$ & $933$ & $1{,}454$ & $15$ \\
+$3$ & $1{,}858$ & $1{,}896$ & $2{,}963$ & $28$ & $2$ & $1{,}454$ & $1{,}475$ & $2{,}314$ & $17$ \\
+$3$ & $2{,}963$ & $3{,}008$ & $4{,}718$ & $31$ & $2$ & $2{,}314$ & $2{,}335$ & $3{,}677$ & $19$ \\
+$3$ & $4{,}718$ & $4{,}762$ & $7{,}499$ & $34$ & $2$ & $3{,}677$ & $3{,}699$ & $5{,}838$ & $21$ \\
+$2$ & $7{,}499$ & $7{,}523$ & $11{,}897$ & $36$ & $2$ & $5{,}838$ & $5{,}861$ & $9{,}264$ & $23$ \\
+$2$ & $11{,}897$ & $11{,}922$ & $18{,}868$ & $38$ & $2$ & $9{,}264$ & $9{,}292$ & $14{,}697$ & $25$ \\
+$2$ & $18{,}868$ & $18{,}894$ & $29{,}918$ & $40$ & $2$ & $14{,}697$ & $14{,}724$ & $23{,}307$ & $27$ \\
+$2$ & $29{,}918$ & $29{,}948$ & $47{,}434$ & $42$ & $2$ & $23{,}307$ & $23{,}335$ & $36{,}954$ & $29$ \\
+$2$ & $47{,}434$ & $47{,}465$ & $75{,}197$ & $44$ & $2$ & $36{,}954$ & $36{,}982$ & $58{,}584$ & $31$ \\
+$2$ & $75{,}197$ & $75{,}232$ & $119{,}202$ & $46$ & $2$ & $58{,}584$ & $58{,}617$ & $92{,}870$ & $33$ \\
+$2$ & $119{,}202$ & $119{,}233$ & $188{,}946$ & $48$ & $2$ & $92{,}870$ & $92{,}901$ & $147{,}211$ & $35$ \\
+$2$ & $188{,}946$ & $188{,}979$ & $299{,}489$ & $50$ & \multicolumn{5}{c}{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\begin{thebibliography}{99}
+
+\bibitem{ApplegateLagarias1995I}
+D.~Applegate and J.~C.~Lagarias,
+\emph{Density bounds for the $3x+1$ problem. I. Tree-search method},
+Math. Comp. \textbf{64} (1995), 411--426.
+
+\bibitem{ApplegateLagarias1995II}
+D.~Applegate and J.~C.~Lagarias,
+\emph{Density bounds for the $3x+1$ problem. II. Krasikov inequalities},
+Math. Comp. \textbf{64} (1995), 427--438.
+
+\bibitem{Barina2025}
+D.~Barina,
+\emph{Improved verification limit for the convergence of the Collatz conjecture},
+J. Supercomput. \textbf{81} (2025), Art.~810.
+
+\bibitem{Eliahou1993}
+S.~Eliahou,
+\emph{The $3x+1$ problem: new lower bounds on nontrivial cycle lengths},
+Discrete Math. \textbf{118} (1993), 45--56.
+
+\bibitem{Hercher2023}
+C.~Hercher,
+\emph{There are no Collatz $m$-cycles with $m \le 91$},
+J. Integer Seq. \textbf{26} (2023), Art.~23.3.5.
+
+\bibitem{Hercher2026}
+C.~Hercher,
+\emph{Corrigendum to ``There are no Collatz $m$-cycles with $m \le 91$''},
+J. Integer Seq. (June 2026).
+
+\bibitem{Johansson2017}
+F.~Johansson,
+\emph{Arb: efficient arbitrary-precision midpoint-radius interval arithmetic},
+IEEE Trans. Comput. \textbf{66} (2017), 1281--1292.
+
+\bibitem{Korec1994}
+I.~Korec,
+\emph{A density estimate for the $3x+1$ problem},
+Math. Slovaca \textbf{44} (1994), 85--89.
+
+\bibitem{Krasikov1989}
+I.~Krasikov,
+\emph{How many numbers satisfy the $3x+1$ conjecture?},
+Internat. J. Math. Math. Sci. \textbf{12} (1989), 791--796.
+
+\bibitem{KrasikovLagarias2003}
+I.~Krasikov and J.~C.~Lagarias,
+\emph{Bounds for the $3x+1$ problem using difference inequalities},
+Acta Arith. \textbf{109} (2003), 237--258.
+
+\bibitem{Lagarias1985}
+J.~C.~Lagarias,
+\emph{The $3x+1$ problem and its generalizations},
+Amer. Math. Monthly \textbf{92} (1985), 3--23.
+
+\bibitem{Laurent2008}
+M.~Laurent,
+\emph{Linear forms in two logarithms and interpolation determinants II},
+Acta Arith. \textbf{133} (2008), 325--348.
+
+\bibitem{Simons2005}
+J.~L.~Simons,
+\emph{On the nonexistence of $2$-cycles for the $3x+1$ problem},
+Math. Comp. \textbf{74} (2005), 1565--1572.
+
+\bibitem{SimonsDeWeger2005}
+J.~L.~Simons and B.~M.~M.~de Weger,
+\emph{Theoretical and computational bounds for $m$-cycles of the $3n+1$-problem},
+Acta Arith. \textbf{117} (2005), 51--70.
+
+\bibitem{Steiner1977}
+R.~P.~Steiner,
+\emph{A theorem on the Syracuse problem},
+in \emph{Proceedings of the 7th Manitoba Conference on Numerical Mathematics and Computing} (1977), 553--559.
+
+\bibitem{Tao2022}
+T.~Tao,
+\emph{Almost all orbits of the Collatz map attain almost bounded values},
+Forum Math. Pi \textbf{10} (2022), e12.
+
+\bibitem{Terras1976}
+R.~Terras,
+\emph{A stopping time problem on the positive integers},
+Acta Arith. \textbf{30} (1976), 241--252.
+
+\end{thebibliography}
+
+\end{document}
