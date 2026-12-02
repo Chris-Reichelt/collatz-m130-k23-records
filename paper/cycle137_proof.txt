@@ -1,0 +1,152 @@
+Conditional exclusion of 137-minimum positive Collatz cycles
+
+Theorem. With the analytic and computational inputs of revision
+9d1efae1305bfe6563ebf62881701e795226fffa, no nontrivial positive
+shortcut Collatz cycle has 137 odd local minima. Together with the
+published 136-minimum result this gives at least 138 local minima.
+No additional Terras prefix row is required. The count-independent
+terminal-segment argument and a separate all-m theorem are set out
+in cluster_lemma.txt.
+
+1. The m=137 interval audit
+
+Use the original 22-row Terras ladder, the five cycle-specific prefix
+budgets (the last has B=86, M=114 for six sequences), Barina's 2^71
+verification, the cycle growth/product estimates, the Bennett–Bugeaud–
+Mignotte endpoint bound, and the Laurent tail at the preceding revision.
+Rerun the published integer DP and logarithmic bounds with m=137. The
+multi-minimum split tries thresholds 75,81,83,86,89,90,92,98,144;
+each is a valid independent upper bound by the same pigeonhole argument.
+All 219 finite intervals and the infinite tail are included. Only
+interval 43 remains. A global minimum is <2^81, and
+  q=205632218873398596256 <= K <= 773608221884778239213 <4q,
+  p=325919355854421968365, lambda43=p log(2)-q log(3)>0.
+Here K is total odd steps and K+L total shortcut steps. The tail check
+uses t=364 and 2^137*(41*(t+4)^2+10)<2^t, as in the published proof.
+
+For an anchor x_0<2^86, a second minimum x_j<2^b gives the two-ended
+segment bound
+  K <= min(U(86,j), U(86,j-1)+P(b))
+     + min(U(b,137-j), U(b,136-j)+P(86)).
+U and P are the published odd-step and incoming-run bounds. Under K>=q
+the positional bounds imply x_3,...,x_8>=2^86 and x_9,...,x_134>=2^144.
+The exact weak-gate reciprocal sum, using the available lower gate at
+every position including the external 2^71 threshold as necessary, gives
+  q*Lambda_upper+K_upper*lambda43_hi < log(2).
+Consequently q(K+L)-Kp=0 by the integer lattice determinant, and
+(K+L,K)=a(p,q) with a=1,2 or 3. Taking K>=a*q now gives the following
+positional bounds from EACH anchor x_0<2^86:
+
+  a   possibly small offsets      positions >=2^86       positions >=2^144
+  1      0, +/-1, +/-2                  3..8                    9..134
+  2      0, +/-1                        2..7                    8..135
+  3      0                              1..6                    7..136
+
+This uses no claim that every chosen anchor is globally least. There is
+at least one anchor since the global minimum is below 2^81. The complete
+DP in frontier.py also computes stronger gates, which are safe to omit.
+
+2. Enumeration of the possible terminal clusters
+
+Apply Lemma 2 of cluster_lemma.txt with D=3-a, m=137. Rotate the last
+small minimum to index zero. All minima below 2^86 belong to a span h:
+h=0,1,2 when a=1; h=0,1 when a=2; h=0 when a=3. When h=2, x_135 and
+x_0 are small and x_136 is arbitrary. Thus this case covers both three
+consecutive small minima and a separated pair with one nonsmall minimum
+between. When h=1 and a=1, the earlier minimum x_135 is >=2^86. Split
+at x_135=2^92. If x_135>=2^92 retain one terminal transition and use that
+terminal gate. If 2^86<=x_135<2^92 absorb the two transitions starting
+there. Let n=136 minus the number of absorbed terminal transitions.
+
+From the positional gates applied at the first and last small minima,
+and the published local predecessor gates at distances 1 through 6
+leading to a 144-bit minimum, the following complete arrays suffice.
+Each row lists the early exponents in chronological order starting at
+x_1, then the number of 144-bit floors, then any remaining floors through
+x_n. The subsequent peeled transitions are represented by their shift.
+
+  branch                  early exponents                   #144  tail    h peeled
+  one alone               86,86,86,89,90,92,92,98            126  86,86      0
+  one adjacent high       86,86,89,90,92,92,98               127  92         1
+  one adjacent medium     86,86,89,90,92,92,98               127  none       2
+  one span two            86,89,90,92,92,98                  128  none       2
+  two alone               86,86,89,90,92,92,98               128  86         0
+  two adjacent            86,89,90,92,92,98                  129  none       1
+  three alone             86,89,90,92,92,98                  130  none       0
+
+For example a=1 with span two combines x_7..x_132>=2^144 from x_135
+and x_9..x_134>=2^144 from x_0. An adjacent pair instead gives
+x_8..x_134>=2^144. The medium split adds a peeled transition without
+assuming that its starting minimum satisfies the 86-bit anchor test.
+
+3. Exact two-edge parameter coverage
+
+Write w to z to y for a two-transition suffix. In the span-two case
+w,y in [2^71,2^86), z>=2^71. In the adjacent-medium case
+2^86<=w<2^92, while y,z are in [2^71,2^86). Let the run lengths
+be k1,l1,k2,l2, all positive. Kc=k1+k2 and t=Kc+l1+l2. The repeated
+affine identity of Lemma 1 gives
+  A = 3^k2(3^k1-2^k1)+(3^k2-2^k2)2^(k1+l1),
+  2^t y = 3^Kc w+A,    y=2^-t A mod 3^Kc.
+For fixed Kc,t,k1,l1 the remaining lengths are uniquely determined.
+
+In the first case k1<=86, l1<=70, k2<=137: z+1<=3^86+1<2^137, and
+2^l1 z+1=(3/2)^k1(w+1)<=3^86<2^(71+71). In the medium case k1<=92,
+k2<=86 and l1<=77 using 3^92<2^(71+78). Write beta=3^Kc/2^t.
+The two positive sequence contributions give
+  0<log(y/(beta w))<1/w+1/z<=2^-70<log(2).
+Thus 2^-16<beta<2^15 in the small-small case and
+2^-22<beta<2^15 in the medium case. With d=bit_length(3^Kc), testing
+max(Kc+2,d-16)<=t<=d+16 or d+22 respectively covers the full range.
+All integer loops in two_step.py use these bounds inclusively and ensure
+l2>=1. Only necessary endpoint and divisibility tests are imposed; z
+need not actually be small in the surviving relaxation.
+
+Write N=2^t, a0=A/N and H=2^120. Let
+  c_lo=floor(H/(lambda_hi+sigma)),  c_hi=ceil(H/(lambda_lo-R_1)).
+From Lemma 3 at depth zero, the computed endpoints
+  floor((N+A)c_lo/(N H))-1,
+  floor(((N+A)c_hi+A H)/(N H))+1
+bound y from below and above. Intersect with the endpoint limits and
+the similarly rounded affine consequences of the limits on w, then
+with the one residue 2^-t A mod 3^Kc. Thus every possible suffix is
+represented in at least one class. For all surviving classes the exact
+generator checks 0<a0<2^16. Production rounding, interval ceilings and
+class widths use arbitrary-size integers.
+
+4. Fixed-point and direct search
+
+The previous cluster_check.cpp is reused byte-for-byte with newly
+generated rational tables, floor array and classes for each branch.
+At an odd transition D increments by u/3. Across its whole run the
+increase is at most (y+D)/x_j at the starting minimum. An unshifted
+branch has y<2^74 and all the later early minima are >=2^86, so D<2
+during at most nine runs. For shifted branches y<2^86. At most two
+subsequent onsets have only an 86-bit floor; all later ones are at
+least 2^89. Using D<8 inductively,
+  D <= 1+2(2^86+8)/2^86+5(2^86+8)/2^89 <4.
+All intervening iterates before the target are >=y. Thus u<2 and the
+published caps d<8F and u<=8, and the lower subtraction of 16, remain
+safe. Coefficient products with a0<2^16 fit below 2^125. For each
+branching class the generator explicitly checks that the possible
+depth t is <75 and (upper_y+1)(3/2)^t<2^125. Individual direct tests
+may use exact forward gates through index 12, all present here. At most
+32 representatives are tested per parity node. Even 2^32 initial
+classes and depth 75 leave the totals below the 128-bit counter limit.
+
+  branch                  classes          nodes          direct starts    survivors
+  one alone                     1      58,709,124           403,761,812        0
+  one adjacent high           910      35,363,263           298,221,055        0
+  one adjacent medium     143,949     230,470,975         1,823,522,636        0
+  one span two            278,626     109,425,652           835,157,238        0
+  two alone                     1       2,307,971            20,528,978        0
+  two adjacent                927       1,746,613            13,577,776        0
+  three alone                   1          22,079               186,734        0
+
+These seven branches exhaust the m=137 interval and cluster alternatives.
+The general compression and mass arguments hold for any m. To use these
+particular seven rows at other cycle lengths, corresponding positional
+gates, terminal correction, residual mass and logarithmic interval must
+be established. The separate band theorem quantifies one such genuinely
+count-independent consequence without making an assertion about arbitrary
+nonperiodic positive orbits.

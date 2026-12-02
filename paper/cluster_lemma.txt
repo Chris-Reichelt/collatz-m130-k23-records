@@ -1,0 +1,106 @@
+Terminal-cluster compression and a reciprocal-mass certificate for arbitrary lengths
+
+Notation. T(n)=n/2 for even n, (3n+1)/2 for odd n, on positive integers.
+Write x_0,...,x_(m-1) for cyclic odd minima, peak_i for the intervening
+even maximum, k_i,l_i>=1 for the odd and even run lengths of that
+sequence, K=sum k_i and L=sum l_i. The natural logarithmic gap is
+Lambda=(K+L)log(2)-Klog(3)>0. A single complete sequence has
+  2^(k+l) x_next = 3^k x + (3^k-2^k).
+Its logarithmic contribution is log(2^(k+l) x_next/(3^k x)).
+
+Lemma 1 (any number of terminal sequences). Consider a segment of h
+consecutive sequences from w to y, and let T_h be its step count, K_h
+its odd-step count. Start at T_0=K_0=A_0=0. When appending a sequence
+with lengths k,l set
+  A_(j+1)=3^k A_j + (3^k-2^k) 2^T_j,
+  T_(j+1)=T_j+k+l, K_(j+1)=K_j+k.
+Induction gives 2^T_h y=3^K_h w+A_h. Write beta=3^K_h/2^T_h,
+a=A_h/2^T_h. The ENTIRE segment contributes the single factor
+  log(y/(y-a)),  and y = 2^(-T_h) A_h mod 3^K_h.
+The first claim follows by multiplying the transition ratios; the
+second uses the inverse of 2 modulo 3^K_h. The congruence remains
+necessary without checking any of the interior minima. Euclidean
+integrality and extra gates for intermediate starts may be omitted
+when seeking an upper envelope for all survivors.
+
+Lemma 2 (an arbitrary cluster in a cycle). Suppose some x_i<2^B and
+that every two such minima have undirected cyclic distance <=D, with
+m>3D. Starting from any one, place all the small minima in offsets
+[-D,D]. Let the least offset be -u and the largest v. If u+v>D,
+then the two extremal minima have both forward separations greater
+than D because m-u-v>=m-2D>D. Thus u+v<=D. All small minima lie in
+one contiguous arc of length h<=D from its first to its last; the
+intervening minima need not themselves be small. Rotate the last
+small minimum to index 0 and apply Lemma 1 to those h terminal runs.
+For h=0 the shift is zero. There are D+1 possible arc lengths.
+
+Lemma 3 (arbitrary remaining length). Put y=x_0, n=m-h-1. For an
+initial shortcut prefix of t steps with s odd steps write u=2^t/3^s
+and u*x_current=y+D. At an odd step D increases by u/3 while u is
+multiplied by 2/3; at an even step D is unchanged and u doubles.
+Write lambda_lo<=Lambda<=lambda_hi. If the prefix belongs to the
+odd run of x_j, then the exact cycle identity is
+  Lambda = log((y+D+u)/(y-a))
+    + sum_(i=j+1)^n [log(1+1/x_i)-log(1+1/peak_(i-1))]
+    - log(1+1/peak_n).
+This is the usual per-sequence ratio with the h terminal terms
+replaced by Lemma 1. D+u is invariant on the entire odd run. Each
+bracket is nonnegative and <=1/x_i. If R_(j+1) is ANY upper bound
+on the sum of these reciprocals and sigma>=1/peak_n, the following
+necessary inequalities apply:
+  y >= (D+u+a)/(lambda_hi+sigma) - (D+u);
+  y <= a+(H+a)/(lambda_lo-R_(j+1))    if lambda_lo>R_(j+1).
+Use H=D+u on the odd run and H=D on its following even run. For
+the latter, D stays constant through the remaining evens, while
+D+u is at most its value at the next minimum. Use z/(1+z)<=log(1+z)
+and log(1+z)<=z to obtain the two bounds. This derivation requires
+j+1 to precede the peeled terminal segment when using the next
+minimum in the even-run argument. All searches here stop before
+that boundary. After a parity-prefix case splits into individual
+integers, exact forward trajectories can be used for the remaining
+necessary gates.
+
+The size of the rest of the cycle enters Lemma 3 only via a bound
+on its reciprocal mass and the final peak. A verified initial search
+can therefore be transferred to other cycle lengths or logarithmic
+gaps whenever all its directed bounds and directly tested gates
+remain valid. The following certificate uses this transfer without
+fixing K, L, m, a finite-denominator interval, or a Barina threshold.
+
+Theorem (uniform logarithmic band). Let a positive shortcut Collatz
+cycle have any m>=13 and
+
+       430 / 2^82 <= Lambda <= 431 / 2^82.
+
+Choose any odd minimum x_0. Suppose the next six minima x_1,...,x_6
+are respectively at least 2^86, 2^89, 2^90, 2^92, 2^92, 2^98 and
+each x_7,...,x_12 is at least 2^144. Then
+       sum_(i=7)^(m-1) 1/x_i > 2^(-86).
+
+Proof. If the conclusion failed, set h=0 and a=0 in Lemma 3. For
+1<=j<=7 use R_j=sum_(i=j)^6 2^(-g_i)+2^-86 (empty sum at j=7),
+where g_1,...,g_6 are the given exponents. Since the final minimum
+is in the reciprocal tail, x_(m-1)>=2^86 and peak_(m-1)>=x_(m-1),
+so sigma=2^-86 is valid. At depth zero the inclusion interval for y
+is exactly
+  11218102429365849961025 <= y <= 11249449842823073605920.
+The lower bound exceeds 2^71 directly; it does not use external
+convergence verification. All early forward minima after y are
+>=2^86 and y<2^74. The native-width, directed coefficient and parity
+coverage proof for the unshifted 136-minimum checker thus applies.
+The branch 'uniform' uses the R_j just specified and the rational
+gap endpoints, and tests no forward minimum later than index 12.
+It visited 17,158,071 nodes, directly tested 147,917,437 candidate
+starts and returned zero. The contradiction proves the strict
+lower bound on reciprocal mass.
+
+In particular, the theorem prevents an arbitrarily tall remaining
+excursion with negligible total reciprocal mass whenever the gap and
+early minima meet its explicit hypotheses. Among the m-7 terms at least
+one minimum must be <(m-7)2^86. The interval has positive width and
+contains infinitely many arithmetic pairs (K+L,K), since the fractional
+parts of K log_2(3) are dense modulo one; p=ceil(K log_2(3)) gives
+positive gaps dense in (0,log(2)). This observation is about possible
+step totals, not the existence of any nontrivial cycle. Deciding the
+general conjecture still requires handling gaps and geometries outside
+this certificate and infinite nonperiodic trajectories.
