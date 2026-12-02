@@ -1,0 +1,82 @@
+Extension of the B=81 prefix ladder and an ancestor-count theorem
+
+These results use the shortcut map T(n)=n/2 for even n and
+T(n)=(3n+1)/2 for odd n. The baseline is the B=81 ladder at commit
+805ba3ef5342cab52f725ab7944cf4a8d321fac4.
+
+Cycle exclusion
+
+The following rows have r=2 and zero hits. A hit would be an odd
+start n<2^B with at most three parity runs among its first M steps.
+Bnext is a bound on the bit length of the next local minimum after
+two odd/even sequences, obtained from the cycle growth inequality.
+
+    B          M          Bnext
+    1,133,058  1,133,110  1,795,882
+    1,795,882  1,795,934  2,846,433
+
+Both the original scanner and src/terras_sampled_r2.c returned zero
+on both rows. Combining the rows with the original 20-row B=81 ladder
+and the forward and multiple-minimum bounds excludes nontrivial
+positive cycles with at most 132 local minima. Bounding the final odd
+run leading to a small minimum by Theorem 6 of Bennett, Bugeaud and
+Mignotte extends the exclusion through 133. That audit checks 29,127
+finite (minimum count, convergent interval) cases, plus the tail. Its
+closest case at m=133, interval 43, forces the odd-step count K to obey
+
+    K <= 194296108440622271830 < 205632218873398596256 <= K.
+
+The cycle argument uses the correctness of exhaustive prefix searches,
+the cycle-product and growth inequalities, Barina's verification below
+2^71, and Laurent's two-logarithm bound for the infinite tail. The
+endpoint estimate additionally uses the published 3-adic theorem.
+These results apply to bounded local-minimum counts. General Collatz
+convergence remains open.
+
+To build the independent scanner from the repository root, use GCC,
+OpenMP and GMP with 64-bit limbs. Arguments are B, M and thread count.
+The count is printed on the line starting with "sampled done".
+
+    gcc -O3 -fopenmp src/terras_sampled_r2.c -lgmp -o /tmp/terras_sampled_r2
+    /tmp/terras_sampled_r2 1133058 1133110 4
+    /tmp/terras_sampled_r2 1795882 1795934 4
+
+Unit-ancestor count
+
+For a natural target a, let nu_a(X) count distinct positive integers
+n<=X, coprime to 3, such that some forward iterate of n equals a,
+including time zero. UnitAncestorShell.cumulative_le_seven_shell proves
+
+    nu_a(X) <= 7 (nu_a(X) - nu_a(floor(X/2)))
+
+for every natural a and X. This includes periodic targets and empty
+sets. The statement is independent of the prefix rows, logarithmic
+bounds and density witness. With the official Lean 4.35.0 distribution
+on PATH, check it from the repository root with
+
+    lean -DwarningAsError=true lean/UnitAncestorShell.lean
+
+The module imports only Init. The reproduction package includes the
+script for kernel replay and con-ron verification, both cycle audits,
+actual logs, a proof of the scanner's completeness, differential tests,
+the endpoint argument and the separate level-15 witness.
+
+Checked companion revision and reproduction instructions:
+https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/601651da7173e9c2d3e440c0f60c8f90e70a53b5
+
+git clone https://github.com/Chris-Reichelt/collatz-verified-extensions.git
+git -C collatz-verified-extensions checkout --detach 601651da7173e9c2d3e440c0f60c8f90e70a53b5
+cd collatz-verified-extensions
+sha256sum -c MANIFEST.sha256
+
+The companion README gives the separate pinned baseline checkout and
+commands for replaying the numerical certificates.
+
+External cycle inputs:
+D. Barina, Improved verification limit for the convergence of the
+Collatz conjecture (2025). https://doi.org/10.1007/s11227-025-07337-0
+M. Laurent, Linear forms in two logarithms and interpolation
+determinants II (2008), Corollary 2. https://doi.org/10.4064/aa133-4-3
+M. A. Bennett, Y. Bugeaud and M. Mignotte, Perfect powers with few
+binary digits and related Diophantine problems, II (2012), Theorem 6.
+https://doi.org/10.1017/S0305004112000345
