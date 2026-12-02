@@ -21,6 +21,19 @@ This repository contains the complete preprint, arbitrary-precision C/FLINT/GMP 
 | $22$ | $6{,}973{,}568{,}802$ | $20{,}920{,}706{,}406$ | $37/40 = 0.9250$ | $1.8986842$ | $0$ | $1.000032992$ | $52.0\,\mathrm{GiB}$ |
 | **$23$** | **$20{,}920{,}706{,}406$** | **$62{,}762{,}119{,}218$** | **$1859/2000 = 0.9295$** | **$1.9046158$** | **$0$** | **$1.000032066$** | **$155.9\,\mathrm{GiB}$** |
 
+## Verified extensions
+
+Two additional prefix rows extend the computer-assisted cycle exclusion through **132 local minima**. A 3-adic bound on the last odd run closes the remaining interval at **133**. The new scanner independently reproduced both zero-hit rows. [Scanner source](src/terras_sampled_r2.c) · [Assumptions, results and build commands](paper/verified_extensions.txt) · [Pinned reproduction package](https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/601651da7173e9c2d3e440c0f60c8f90e70a53b5)
+
+A separate Lean theorem proves that at least one seventh of the positive integers coprime to 3 that reach a given target and lie at or below $X$ are in $(X/2,X]$. It covers every natural target and cutoff. The cycle exclusion uses C searches and an integer audit. [Lean proof](lean/UnitAncestorShell.lean)
+
+To reproduce the stored certificate using the checked companion revision, run the following commands, then follow its README.
+
+```bash
+git clone https://github.com/Chris-Reichelt/collatz-verified-extensions.git
+git -C collatz-verified-extensions checkout --detach 601651da7173e9c2d3e440c0f60c8f90e70a53b5
+```
+
 ## Repository Contents
 
 - [`paper/paper.pdf`](paper/paper.pdf) — Full 16-page preprint (PDF)
