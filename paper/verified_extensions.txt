@@ -199,6 +199,49 @@ condition. The Lean modules check the named arithmetic and path
 implications. The full record and first-exit arguments are given in
 the companion's global_theory/ and global_root/ notes.
 
+Finite comparison of gains at one endpoint
+
+At depth k compare the gain of the actual route from a positive unit
+u to T^k(u) with every route from a positive unit to this endpoint
+of length at most 2k. Let A(k) be the least u whose actual gain is
+maximal in this comparison. Here the gain over j steps with q odd
+inputs is 3^q/2^j. A Chinese remainder construction gives
+A(k)<=(9/2)*4^k. The companion proves A(k) is nondecreasing and
+tends to infinity exactly when every positive orbit is bounded.
+Its verified finite search gives A(128)=45,127 and A(129)>99,999.
+Whether A(k) tends to infinity and whether nontrivial positive cycles
+exist remain open.
+
+Calibration.lean proves nesting of the finite predicate, strict gain
+above one on each accepted nonempty prefix, and the integer bound
+3^q v < 2^k T^k(u) for the starting value v of any route beating
+the actual k-step gain 3^q/2^k. The general boundedness equivalence
+has a separate mathematical proof in the companion.
+
+For the first-exit count D(Y) defined by g^3>=H^2 at first exit H>Y,
+the companion gives D(Y)=O(Y^(h/3)/(1+ln Y)^(3/2)), where h is the
+binary entropy at log_3(2). Thus the sum of 2^(-kh/3) D(2^k) over
+k>=1 converges. This weighted estimate is compatible with a positive
+unweighted count at every sufficiently large scale.
+
+To replay the three finite Lean results from this repository root with
+the official Lean 4.35.0 bin directory on PATH, run:
+
+    calibration_build=$(mktemp -d)
+    (
+      export LEAN_PATH="$calibration_build"
+      for module in UnitAncestorShell ClimbShield Calibration; do
+        lean -DwarningAsError=true -R lean -o "$calibration_build/$module.olean" "lean/$module.lean" || exit 1
+      done
+      leanchecker -v Calibration || exit 1
+      leanexport Calibration -- Calibration.calibrated_mono Calibration.prefix_gain_gt_one Calibration.better_source_bound > "$calibration_build/calibration.ndjson" || exit 1
+      con-ron --verified --jobs=2 "$calibration_build/calibration.ndjson"
+    )
+
+The mathematical proofs, independent reviews, finite certificates and
+recorded commands for this checkpoint are at
+https://github.com/Chris-Reichelt/collatz-verified-extensions/blob/8fd55a59a980f487fbab16aad803dfd5ebc58a5c/SCALE_PROOF_CHECKPOINT.txt
+
 Pinned companion and full replay instructions
 https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/5180c60369253657ed6a04d1c70e09b42087f9c6
 
