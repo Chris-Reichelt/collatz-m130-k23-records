@@ -4,7 +4,7 @@ These results use the shortcut map T(n)=n/2 for even n and
 T(n)=(3n+1)/2 for odd n. The baseline is the B=81 ladder at commit
 805ba3ef5342cab52f725ab7944cf4a8d321fac4.
 
-Cycle exclusion through 135 local minima
+Cycle exclusion through 136 local minima
 
 At m=134 the earlier bounds leave only convergent interval 43. The
 global minimum, product inequalities and a short lattice determinant
@@ -27,6 +27,22 @@ candidates in the singleton case and 6,081,501 across 541 classes
 in the adjacent case. All checks returned zero survivors. Any
 nontrivial positive cycle therefore has at least 136 local minima.
 
+At m=136 the previous 22-row computation leaves convergent intervals
+43 and 44. All exceptional starts for four short prefix rows reach
+the verified region. This bounds the total number of odd steps in
+each corresponding block of sequences and closes interval 44. The
+new six-sequence row gives at most 108 odd steps and endpoint below
+2^144 from any cycle minimum below 2^86. Two independent programs
+produced identical sorted lists of all 250,258 starts with 10 or 11
+parity runs in a 114-bit prefix. All reached below 2^71 within 672
+shortcut steps. The shorter words are already covered by the five-
+sequence row. In interval 43 only the single and double lattice
+points remain. The respective singleton and adjacent-pair searches
+for the single point reject 139,607,737 and 53,991,002 direct starts.
+The double point's search rejects another 426,811. Under the same
+verified-threshold and logarithmic-form inputs, a nontrivial positive
+cycle therefore has at least 137 local minima.
+
 To replay from THIS repository root, make a clean worktree at the
 original B=81 input and obtain the companion evidence. This requires
 Python 3.9 or later, Git, GCC with OpenMP, a C++17 compiler supporting
@@ -34,13 +50,21 @@ unsigned 128-bit integers, and the GMP C/C++ headers and libraries.
 
     git worktree add --detach ../collatz-805ba3-baseline 805ba3ef5342cab52f725ab7944cf4a8d321fac4
     git clone https://github.com/Chris-Reichelt/collatz-verified-extensions.git ../collatz-verified-extensions
-    git -C ../collatz-verified-extensions checkout --detach e326c17deeeac866a7c116d980a7463c035ec29a
+    git -C ../collatz-verified-extensions checkout --detach 9d1efae1305bfe6563ebf62881701e795226fffa
     python3 src/audit134.py --release ../collatz-verified-extensions --repo ../collatz-805ba3-baseline --output /tmp/reproduced_134.json
     cmp /tmp/reproduced_134.json ../collatz-verified-extensions/collatz_research_cycle/verified_134.json
     python3 ../collatz-verified-extensions/collatz_research_cycle/audit135_frontier.py --release ../collatz-verified-extensions --repo ../collatz-805ba3-baseline --output /tmp/reproduced_135_frontier.json
     cmp /tmp/reproduced_135_frontier.json ../collatz-verified-extensions/collatz_research_cycle/verified_135_frontier.json
     python3 src/audit135.py --prior ../collatz-verified-extensions/collatz_research_cycle --repo ../collatz-805ba3-baseline --output /tmp/reproduced_135.json
     cmp /tmp/reproduced_135.json ../collatz-verified-extensions/collatz_research_135/verified_135.json
+    python3 src/audit136.py --prior ../collatz-verified-extensions --repo ../collatz-805ba3-baseline --output /tmp/reproduced_136.json
+    cmp /tmp/reproduced_136.json ../collatz-verified-extensions/cycle_next/verified_136.json
+
+The four new src/ files for 136 minima match the companion's cycle_next/
+files. The Python auditor's default paths target the companion layout;
+from this repository supply --prior and --repo as shown. The complete
+first-implementation class logs and second-implementation six-sequence
+residue checks are in the pinned companion.
 
 Earlier ladder and endpoint checks
 
@@ -100,18 +124,33 @@ repository root using the official Linux Lean 4.35.0 bin directory on PATH.
 
     build=$(mktemp -d)
     export LEAN_PATH="$build"
-    for module in UnitAncestorShell ShellFive ShellOptimal CutoffExample ExcursionCore; do
+    for module in UnitAncestorShell ShellFive ShellOptimal CutoffExample ExcursionCore ClockShell; do
       lean -DwarningAsError=true -R lean -o "$build/$module.olean" "lean/$module.lean" || exit 1
     done
-    leanchecker -v ShellFive ShellOptimal CutoffExample ExcursionCore
+    leanchecker -v ShellFive ShellOptimal CutoffExample ExcursionCore ClockShell
 
 The companion provides a Bash script using lean, leanchecker, leanexport
 and con-ron from the same release, plus Python 3. The independent verifier
 accepted 2,251 exported declarations. The cycle exclusion and the
 divergent-orbit high-minimum arguments use separate mathematical proofs.
 
+Finite deadlines and future descents
+
+ClockShell.lean uses the same positive-unit convention. For a target set
+A let N_t(X) count all units n<=X reaching A within t steps, including
+time zero, and let S_t(X) count such n in (X/2,X]. For any k satisfying
+(6/5)^k>X, the Lean theorem gives N_t(X)<=5 S_(t+k)(X). In particular
+k=4(floor(log_2 X)+1) suffices for X>=1. The version requiring every
+path point to exceed a floor includes an explicit boundary count. Lean
+4.35.0 kernel replay passes and con-ron accepts the separate ClockShell
+export of 2,173 declarations in verified mode. The companion's clock_next/
+and density_next/ notes quantify how long broad inverse families take to
+reach their target and exhibit long first landings that eventually fall
+below their starting target. The future-time results have separate
+mathematical arguments; the cycle enumeration is computer-assisted.
+
 Pinned companion and full replay instructions
-https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/e326c17deeeac866a7c116d980a7463c035ec29a
+https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/9d1efae1305bfe6563ebf62881701e795226fffa
 
 External cycle inputs:
 D. Barina, Improved verification limit for the convergence of the
