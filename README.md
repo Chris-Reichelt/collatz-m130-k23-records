@@ -5,11 +5,11 @@
 
 ## Verified extensions
 
-The computer-assisted extension excludes nontrivial positive cycles with **at most 134 local minima**. Two additional rows of the 81-bit ladder and a 3-adic endpoint bound reach 133. For 134, one interval survives those bounds. The cycle logarithm fixes the step totals, and the exact parity-prefix search rejects all 46,978,771 directly tested candidates. For 135 the companion derives a necessary condition. That case remains open. [Integer auditor](src/audit134.py) · [Prefix checker](src/prefix134.cpp) · [Result, assumptions and reproduction commands](paper/verified_extensions.txt)
+The computer-assisted extension excludes nontrivial positive cycles with **at most 135 local minima** under the stated computational and analytic inputs. The earlier 81-bit prefix ladder, 3-adic endpoint bound and parity search reach 134. For 135, the finite-interval analysis leaves one possible pair of step counts. Five new bounds on preceding minima and an exact parity search eliminate it. [134-minimum auditor](src/audit134.py) · [135-minimum auditor](src/audit135.py) · [Assumptions and reproduction commands](paper/verified_extensions.txt)
 
 A separate Lean theorem proves that **at least one fifth** of the positive unit ancestors up to $X$ lie in $(X/2,X]$, for every natural target and cutoff. A unit is a positive integer coprime to 3. The same bound applies to all sets closed under unit predecessor edges with both endpoints below the cutoff, including the cutoff itself. [Shell theorem](lean/ShellFive.lean) · [Method optimality](lean/ShellOptimal.lean) · [Twelve-vertex example](lean/CutoffExample.lean)
 
-The companion includes the previous prefix logs, the new exact checks, and a separate mathematical analysis of the high orbit minima that an unbounded orbit would force. [Pinned reproduction package](https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/1f52cd27961bc263d7b894a1cea487b1bb98452b)
+The companion includes the previous prefix logs, the new exact checks, and a separate mathematical analysis of the high orbit minima that an unbounded orbit would force. [Pinned reproduction package](https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/e326c17deeeac866a7c116d980a7463c035ec29a)
 
 ## Summary of Results
 
