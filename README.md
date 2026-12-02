@@ -3,6 +3,14 @@
 **Author:** Brian Daley (Egra, `brian@egra.ai`)  
 **Date:** December 2026
 
+## Verified extensions
+
+The computer-assisted extension excludes nontrivial positive cycles with **at most 134 local minima**. Two additional rows of the 81-bit ladder and a 3-adic endpoint bound reach 133. For 134, one interval survives those bounds. The cycle logarithm fixes the step totals, and the exact parity-prefix search rejects all 46,978,771 directly tested candidates. For 135 the companion derives a necessary condition. That case remains open. [Integer auditor](src/audit134.py) · [Prefix checker](src/prefix134.cpp) · [Result, assumptions and reproduction commands](paper/verified_extensions.txt)
+
+A separate Lean theorem proves that **at least one fifth** of the positive unit ancestors up to $X$ lie in $(X/2,X]$, for every natural target and cutoff. A unit is a positive integer coprime to 3. The same bound applies to all sets closed under unit predecessor edges with both endpoints below the cutoff, including the cutoff itself. [Shell theorem](lean/ShellFive.lean) · [Method optimality](lean/ShellOptimal.lean) · [Twelve-vertex example](lean/CutoffExample.lean)
+
+The companion includes the previous prefix logs, the new exact checks, and a separate mathematical analysis of the high orbit minima that an unbounded orbit would force. [Pinned reproduction package](https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/1f52cd27961bc263d7b894a1cea487b1bb98452b)
+
 ## Summary of Results
 
 This repository contains the complete preprint, arbitrary-precision C/FLINT/GMP certification engines, and standalone Lean 4.35.0 formalizations establishing two unconditional advances on the Collatz ($3n+1$) problem:
@@ -21,18 +29,11 @@ This repository contains the complete preprint, arbitrary-precision C/FLINT/GMP 
 | $22$ | $6{,}973{,}568{,}802$ | $20{,}920{,}706{,}406$ | $37/40 = 0.9250$ | $1.8986842$ | $0$ | $1.000032992$ | $52.0\,\mathrm{GiB}$ |
 | **$23$** | **$20{,}920{,}706{,}406$** | **$62{,}762{,}119{,}218$** | **$1859/2000 = 0.9295$** | **$1.9046158$** | **$0$** | **$1.000032066$** | **$155.9\,\mathrm{GiB}$** |
 
-## Verified extensions
+## Scope & Contemporary Context (December 2026)
 
-Two additional prefix rows extend the computer-assisted cycle exclusion through **132 local minima**. A 3-adic bound on the last odd run closes the remaining interval at **133**. The new scanner independently reproduced both zero-hit rows. [Scanner source](src/terras_sampled_r2.c) · [Assumptions, results and build commands](paper/verified_extensions.txt) · [Pinned reproduction package](https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/601651da7173e9c2d3e440c0f60c8f90e70a53b5)
-
-A separate Lean theorem proves that at least one seventh of the positive integers coprime to 3 that reach a given target and lie at or below $X$ are in $(X/2,X]$. It covers every natural target and cutoff. The cycle exclusion uses C searches and an integer audit. [Lean proof](lean/UnitAncestorShell.lean)
-
-To reproduce the stored certificate using the checked companion revision, run the following commands, then follow its README.
-
-```bash
-git clone https://github.com/Chris-Reichelt/collatz-verified-extensions.git
-git -C collatz-verified-extensions checkout --detach 601651da7173e9c2d3e440c0f60c8f90e70a53b5
-```
+- **Cycle Exclusion Follow-Up:** Following the release of this repository, Chris Reichelt independently reproduced the $m \le 130$ prefix-ladder exclusion and extended it to $m \le 133$ using a $3$-adic endpoint bound ([`Chris-Reichelt/collatz-verified-extensions`](https://github.com/Chris-Reichelt/collatz-verified-extensions)). Note also Christian Hercher's 2026 corrigendum to Theorem 21 of his $m \le 91$ paper.
+- **Predecessor-Density Context:** Our bound $\pi_a(x) \ge c_a x^{0.9295}$ is a record specifically within the classical Krasikov–Lagarias level-$k$ difference-inequality linear-programming framework (extending Krasikov–Lagarias 2003 at $k = 11$, $\alpha = 0.84$, and prior level-$18$/$20$ bounds). On the broader predecessor-density problem outside the Krasikov–Lagarias LP method, late-2026 preprints (currently undergoing community review) by Lech Mazur (*Positive Lower Density of Collatz Predecessors*, Sept 2026) and Naoufal El Jaouhari ([doi:10.5281/zenodo.23377671](https://doi.org/10.5281/zenodo.23377671), [doi:10.5281/zenodo.24143728](https://doi.org/10.5281/zenodo.24143728), Oct–Nov 2026) investigate positive lower natural density ($\pi_a(x) \ge c_a x$).
+- **Verification Scope:** The two standalone Lean 4.35.0 files ($39$ theorems) formally verify the algebraic, $2$-adic Terras, $3\times$-reduction, mod-$27$ transition, and small-level structural foundations. The large-scale finite certifications ($m \le 130$ across all $219$ convergents and $k = 23$ across $62.76 \times 10^9$ residue classes) are verified by the independent C / GMP / FLINT–Arb programs in `src/`.
 
 ## Repository Contents
 
