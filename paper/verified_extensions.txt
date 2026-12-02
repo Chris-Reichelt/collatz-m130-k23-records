@@ -4,7 +4,29 @@ These results use the shortcut map T(n)=n/2 for even n and
 T(n)=(3n+1)/2 for odd n. The baseline is the B=81 ladder at commit
 805ba3ef5342cab52f725ab7944cf4a8d321fac4.
 
-Cycle exclusion
+Cycle exclusion through 134 local minima
+
+At m=134 the earlier bounds leave only convergent interval 43. The
+global minimum, product inequalities and a short lattice determinant
+force K=205632218873398596256 odd steps and K+L=325919355854421968365
+total shortcut steps. The residue and size restrictions then reduce
+the search to 46,978,771 direct checks. Every candidate fails one of
+six necessary minimum gates. The numerical report and proof are in
+the pinned companion. At 135 only a necessary condition is proved.
+
+To replay from THIS repository root, make a clean worktree at the
+original B=81 input and obtain the companion evidence. Python 3,
+Git, a C++17 compiler supporting unsigned 128-bit integers, and the
+GMP C/C++ development headers and libraries are required.
+
+    git worktree add --detach ../collatz-805ba3-baseline 805ba3ef5342cab52f725ab7944cf4a8d321fac4
+    git clone https://github.com/Chris-Reichelt/collatz-verified-extensions.git ../collatz-verified-extensions
+    git -C ../collatz-verified-extensions checkout --detach 1f52cd27961bc263d7b894a1cea487b1bb98452b
+    python3 src/audit134.py --release ../collatz-verified-extensions --repo ../collatz-805ba3-baseline --output /tmp/reproduced_134.json
+    cmp /tmp/reproduced_134.json ../collatz-verified-extensions/collatz_research_cycle/verified_134.json
+
+Earlier ladder and endpoint checks
+
 
 The following rows have r=2 and zero hits. A hit would be an odd
 start n<2^B with at most three parity runs among its first M steps.
@@ -43,34 +65,36 @@ The count is printed on the line starting with "sampled done".
 
 Unit-ancestor count
 
-For a natural target a, let nu_a(X) count distinct positive integers
-n<=X, coprime to 3, such that some forward iterate of n equals a,
-including time zero. UnitAncestorShell.cumulative_le_seven_shell proves
+For a natural target a, let nu_a(X) count positive n<=X prime to 3
+whose orbit visits a, including time zero. ShellFive.ancestor_five proves
 
-    nu_a(X) <= 7 (nu_a(X) - nu_a(floor(X/2)))
+    nu_a(X) <= 5 (nu_a(X) - nu_a(floor(X/2)))
 
-for every natural a and X. This includes periodic targets and empty
-sets. The statement is independent of the prefix rows, logarithmic
-bounds and density witness. With the official Lean 4.35.0 distribution
-on PATH, check it from the repository root with
+for every natural a and X. The proof assigns integer weights to units
+modulo 27. The one-step additive potential method has optimal factor 5
+at every modulus 3^k for k>=3. A finite inverse-closed example forces
+factor at least 4 for sets closed below the cutoff. The best constant
+for actual full ancestor sets is between 3 and 5.
 
-    lean -DwarningAsError=true lean/UnitAncestorShell.lean
+The four additional Lean modules are ShellFive, ShellOptimal, CutoffExample
+and ExcursionCore. ExcursionCore checks the finite-path crossing implication
+used in a separate interval-cover test. Compile the files from this
+repository root using the official Linux Lean 4.35.0 bin directory on PATH.
 
-The module imports only Init. The reproduction package includes the
-script for kernel replay and con-ron verification, both cycle audits,
-actual logs, a proof of the scanner's completeness, differential tests,
-the endpoint argument and the separate level-15 witness.
+    build=$(mktemp -d)
+    export LEAN_PATH="$build"
+    for module in UnitAncestorShell ShellFive ShellOptimal CutoffExample ExcursionCore; do
+      lean -DwarningAsError=true -R lean -o "$build/$module.olean" "lean/$module.lean" || exit 1
+    done
+    leanchecker -v ShellFive ShellOptimal CutoffExample ExcursionCore
 
-Checked companion revision and reproduction instructions:
-https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/601651da7173e9c2d3e440c0f60c8f90e70a53b5
+The companion provides a Bash script using lean, leanchecker, leanexport
+and con-ron from the same release, plus Python 3. The independent verifier
+accepted 2,251 exported declarations. The cycle exclusion and the
+divergent-orbit high-minimum arguments use separate mathematical proofs.
 
-git clone https://github.com/Chris-Reichelt/collatz-verified-extensions.git
-git -C collatz-verified-extensions checkout --detach 601651da7173e9c2d3e440c0f60c8f90e70a53b5
-cd collatz-verified-extensions
-sha256sum -c MANIFEST.sha256
-
-The companion README gives the separate pinned baseline checkout and
-commands for replaying the numerical certificates.
+Pinned companion and full replay instructions
+https://github.com/Chris-Reichelt/collatz-verified-extensions/tree/1f52cd27961bc263d7b894a1cea487b1bb98452b
 
 External cycle inputs:
 D. Barina, Improved verification limit for the convergence of the
